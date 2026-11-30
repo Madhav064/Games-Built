@@ -120,4 +120,67 @@ export class Rider {
     if (g.name === 'seat') for (const o of this.grips) if (!o.broken) this.breakGrip(o);
   }
 
+  /** Pops the joint holding this part on. Returns the world point it popped at, or null. */
+  popPart(part: Body): V | null {
+    const j = this.joints.find((b) => b.child === part && b.canPop && !b.popped);
+    if (!j) return null;
+    const at = j.joint.getAnchorA();
+    j.popped = true;
+    this.world.destroyJoint(j.joint);
+    // A popped limb no longer holds the vehicle.
+    for (const g of this.grips) {
+      if (!g.broken && (g.joint.getBodyA() === part || g.joint.getBodyB() === part || this.isDownstream(part, g))) {
+        this.breakGrip(g);
+      }
+    }
+    return { x: at.x, y: at.y };
+  }
+
+  get brokenCount(): number {
+    let n = 0;
+    for (const b of this.bones.values()) if (b.broken) n++;
+    return n;
+  }
+
+  isBroken(part: string): boolean { return this.bones.get(part)?.broken ?? false; }
+
+  /**
+   * Fractures a part's bone. The limb goes limp at its joint and lets go of the vehicle;
+   * a cracked skull knocks the rider out. Returns false if it was already broken.
+   */
+  fracture(part: Body, time: number): boolean {
+    const name = (part.getUserData() as Tag).part ?? '';
+    const bone = this.bones.get(name);
+    if (!bone || bone.broken) return false;
+    bone.broken = true;
+    bone.brokeAt = time;
+    bone.crackAt = (Math.random() - 0.5) * 0.5;
+    const limp = (j: BodyJoint | undefined) => {
+      if (!j || j.popped) return;
+      j.joint.enableLimit(false);
+      j.joint.setMaxMotorTorque(1.5);
+    };
+    limp(this.parentJointOf(part));
+    // A broken lower limb also flops at its far end.
+    if (name.startsWith('upperArm')) limp(this.joints.find((j) => j.name === 'elbow' + name.slice(-1)));
+    if (name.startsWith('thigh')) limp(this.joints.find((j) => j.name === 'knee' + name.slice(-1)));
+    const side = name.slice(-1);
+    for (const g of this.grips) {
+      if (g.broken) continue;
+      if ((name.includes('Arm') && g.name === 'hand' + side) || ((name.startsWith('thigh') || name.startsWith('shin')) && g.name === 'foot' + side)) {
+        this.breakGrip(g);
+      }
+    }
+    if (name === 'head') this.knockOut();
+    if (name === 'torso') for (const j of this.joints) if (!j.popped) j.joint.setMaxMotorTorque(Math.min(j.joint.getMaxMotorTorque(), 25));
+    return true;
+  }
+
+  knockOut(): void {
+    if (this.knockedOut) return;
+    this.knockedOut = true;
+    // Muscles go limp.
+    for (const j of this.joints) if (!j.popped) j.joint.setMaxMotorTorque(2);
+  }
+
 }
