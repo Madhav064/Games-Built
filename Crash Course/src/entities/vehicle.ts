@@ -41,4 +41,37 @@ export class Vehicle {
     }
   }
 
+  /** Applies controls. Controls stop working once the rider has fallen off. */
+  drive(c: Controls, riderOn: boolean): void {
+    const s = this.stats;
+    // Motors work in wheel spin, so convert from ground speed / push for each wheel's size.
+    let speed = 0; // m/s, positive = forward
+    let force = 0; // N
+    if (riderOn && c.gas) {
+      speed = s.topSpeed;
+      force = s.force;
+    } else if (riderOn && c.brake) {
+      // Brake hard, then reverse once nearly stopped.
+      const forward = this.chassis.getLinearVelocity().x;
+      speed = forward > 0.8 ? 0 : -s.topSpeed * 0.5;
+      force = s.force * 1.3;
+    } else {
+      force = s.force * 0.04; // light rolling resistance
+    }
+    for (const { joint, r } of this.drives) {
+      joint.setMotorSpeed(-speed / r); // negative spin rolls right
+      joint.setMaxMotorTorque(force * r);
+    }
+    if (riderOn) {
+      if (c.leanBack) this.chassis.applyTorque(s.lean, true);
+      if (c.leanFwd) this.chassis.applyTorque(-s.lean, true);
+    }
+  }
+}
+
+const SPAWN_GAP = 0.16;
+
+/** How far the lowest wheel reaches below the chassis origin. */
+export function wheelDepth(def: VehicleDef): number {
+  return Math.max(...def.wheels.map((w) => w.r - w.at.y));
 }
