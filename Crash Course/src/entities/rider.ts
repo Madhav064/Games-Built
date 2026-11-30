@@ -183,4 +183,67 @@ export class Rider {
     for (const j of this.joints) if (!j.popped) j.joint.setMaxMotorTorque(2);
   }
 
+  parentJointOf(part: Body): BodyJoint | undefined {
+    return this.joints.find((b) => b.child === part);
+  }
+
+  // ---------- builders ----------
+
+  private isDownstream(part: Body, g: Grip): boolean {
+    // Hands hang off upper arms, feet off thighs: popping the upper limb drops the grip too.
+    const name = (part.getUserData() as Tag).part ?? '';
+    const side = name.slice(-1);
+    if (name.startsWith('upperArm')) return g.name === 'hand' + side;
+    if (name.startsWith('thigh')) return g.name === 'foot' + side;
+    return false;
+  }
+
+  private fix() {
+    return { density: DENSITY, friction: 0.7, restitution: 0.05, filterGroupIndex: PLAYER_GROUP };
+  }
+
+  private makeBody(part: string, pos: V, angle: number, color: string, z: number): Body {
+    const body = this.world.createBody({ type: 'dynamic', position: pos, angle, angularDamping: 0.6 });
+    const tag: Tag = { kind: 'rider', part, color, z };
+    body.setUserData(tag);
+    this.parts.set(part, body);
+    this.bones.set(part, { broken: false, crackAt: 0, brokeAt: 0 });
+    return body;
+  }
+
+  private limb(part: string, a: V, b: V, half: number, color: string, z: number): Body {
+    const mid = mul(add(a, b), 0.5);
+    const d = sub(b, a);
+    const len = Math.hypot(d.x, d.y);
+    const body = this.makeBody(part, mid, Math.atan2(d.y, d.x), color, z);
+    body.createFixture(new Box(len / 2 + half * 0.4, half), this.fix());
+    this.geo.set(part, { len, half });
+    return body;
+  }
+
+  private link(name: string, parent: Body, child: Body, at: V, lo: number, hi: number, canPop: boolean): void {
+    const joint = this.world.createJoint(
+      new RevoluteJoint(
+        { enableLimit: true, lowerAngle: lo, upperAngle: hi, enableMotor: true, motorSpeed: 0, maxMotorTorque: 60 },
+        parent,
+        child,
+        at,
+      ),
+    );
+    if (joint) this.joints.push({ joint, name, child, canPop, popped: false, peak: 0 });
+  }
+
+  private grip(name: Grip['name'], limb: Body, vehicle: Body, at: V, breakForce: number): void {
+    const joint = this.world.createJoint(new RevoluteJoint({}, vehicle, limb, at));
+    if (joint) this.grips.push({ joint, name, breakForce: breakForce * this.gripScale, broken: false, peak: 0 });
+  }
 }
+
+// ---------- tiny vector helpers ----------
+const add = (a: V, b: V): V => ({ x: a.x + b.x, y: a.y + b.y });
+const sub = (a: V, b: V): V => ({ x: a.x - b.x, y: a.y - b.y });
+const mul = (a: V, s: number): V => ({ x: a.x * s, y: a.y * s });
+const norm = (a: V): V => {
+  const l = Math.hypot(a.x, a.y) || 1;
+  return { x: a.x / l, y: a.y / l };
+};
