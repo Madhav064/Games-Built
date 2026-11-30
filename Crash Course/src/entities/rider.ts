@@ -51,3 +51,73 @@ export interface Grip {
   peak: number;
 }
 
+export class Rider {
+  readonly parts = new Map<string, Body>();
+  readonly joints: BodyJoint[] = [];
+  readonly grips: Grip[] = [];
+  readonly geo = new Map<string, PartGeo>();
+  readonly bones = new Map<string, Bone>();
+  head!: Body;
+  torso!: Body;
+  knockedOut = false;
+  readonly look: RiderLook;
+  private world: World;
+  /** Rider's grip strength: multiplies every grip's break force. */
+  private readonly gripScale: number;
+
+  constructor(world: World, vehicle: Body, pose: Pose, look: RiderLook, gripScale = 1) {
+    this.world = world;
+    this.gripScale = gripScale;
+    this.look = look;
+    const { skin: SKIN, skinBack: SKIN_BACK, shirt: SHIRT, shirtBack: SHIRT_BACK, pants: PANTS, pantsBack: PANTS_BACK } = look;
+    const w = (p: V): V => vehicle.getWorldPoint(p);
+    const hip = w(pose.hip), knee = w(pose.knee), ankle = w(pose.ankle);
+    const shoulder = w(pose.shoulder), elbow = w(pose.elbow), hand = w(pose.hand);
+
+    // Torso runs hip -> shoulder; head sits above the shoulder line.
+    this.torso = this.limb('torso', hip, shoulder, 0.14, SHIRT, 20);
+    const up = norm(sub(shoulder, hip));
+    const neck = add(shoulder, mul(up, 0.07));
+    const headPos = add(shoulder, mul(up, 0.24));
+    this.head = this.makeBody('head', headPos, vehicle.getAngle(), SKIN, 34); // in front of the arms
+    this.head.createFixture(new Circle(0.15), this.fix());
+    this.geo.set('head', { len: 0, half: 0.15 });
+
+    // Back limbs (drawn behind the vehicle) and front limbs.
+    for (const side of ['B', 'F'] as const) {
+      const back = side === 'B';
+      const zArm = back ? 5 : 30;
+      const zLeg = back ? 6 : 28;
+      const upperArm = this.limb('upperArm' + side, shoulder, elbow, 0.055, back ? SHIRT_BACK : SHIRT, zArm);
+      const lowerArm = this.limb('lowerArm' + side, elbow, hand, 0.05, back ? SKIN_BACK : SKIN, zArm + 1);
+      const thigh = this.limb('thigh' + side, hip, knee, 0.08, back ? PANTS_BACK : PANTS, zLeg);
+      const shin = this.limb('shin' + side, knee, ankle, 0.065, back ? PANTS_BACK : PANTS, zLeg + 1);
+
+      this.link('shoulder' + side, this.torso, upperArm, shoulder, -2.6, 2.6, true);
+      this.link('elbow' + side, upperArm, lowerArm, elbow, -2.4, 0.3, true);
+      this.link('hip' + side, this.torso, thigh, hip, -1.6, 1.3, true);
+      this.link('knee' + side, thigh, shin, knee, -0.4, 2.3, true);
+
+      this.grip(back ? 'handB' : 'handF', lowerArm, vehicle, hand, 4500);
+      this.grip(back ? 'footB' : 'footF', shin, vehicle, ankle, 8000);
+    }
+    this.link('neck', this.torso, this.head, neck, -0.7, 0.7, false);
+
+    // The seat is a weld so the rider keeps their posture until thrown out.
+    const seat = world.createJoint(new WeldJoint({}, vehicle, this.torso, hip));
+    if (seat) this.grips.push({ joint: seat, name: 'seat', breakForce: 26000 * gripScale, broken: false, peak: 0 });
+  }
+
+  get attached(): boolean {
+    return !this.grips.find((g) => g.name === 'seat')!.broken;
+  }
+
+  /** Breaks a grip; losing the seat lets go of everything. */
+  breakGrip(g: Grip): void {
+    if (g.broken) return;
+    g.broken = true;
+    this.world.destroyJoint(g.joint);
+    if (g.name === 'seat') for (const o of this.grips) if (!o.broken) this.breakGrip(o);
+  }
+
+}
