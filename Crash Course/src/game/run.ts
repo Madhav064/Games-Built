@@ -226,4 +226,45 @@ export class Run {
     }
   }
 
+  /** Keeps the strongest hit of each kind this step (for sound). */
+  private noteImpact(contact: Contact, imp: number): void {
+    const a = contact.getFixtureA().getBody();
+    const b = contact.getFixtureB().getBody();
+    const chassisMass = this.vehicle.chassis.getMass();
+    const add = (kind: ImpactKind, s: number, body: Body) => {
+      const cur = this.impacts.get(kind);
+      if (!cur || s > cur.s) this.impacts.set(kind, { s, x: body.getPosition().x });
+    };
+    for (const [body, other] of [[a, b], [b, a]] as const) {
+      const t = body.getUserData() as Tag | null;
+      if (!t) continue;
+      const o = other.getUserData() as Tag | null;
+      if (t.kind === 'rider') add('body', imp / body.getMass(), body);
+      else if (t.kind === 'chassis') add('vehicle', imp / chassisMass, body);
+      else if (t.kind === 'wheel') add('wheel', imp / chassisMass, body);
+      else if ((t.kind === 'crate' || t.kind === 'plank') && body.isDynamic()) add('wood', imp / body.getMass(), body);
+      else if (t.kind === 'ball' && o && (o.kind === 'rider' || o.kind === 'chassis' || o.kind === 'wheel')) add('ball', imp / other.getMass(), other);
+    }
+  }
+
+  private onBeginContact(contact: Contact): void {
+    const a = contact.getFixtureA().getBody().getUserData() as Tag | null;
+    const b = contact.getFixtureB().getBody().getUserData() as Tag | null;
+    if (!a || !b) return;
+    const isPlayer = (t: Tag) => t.kind === 'rider' || t.kind === 'chassis' || t.kind === 'wheel';
+    if ((a.kind === 'bouncer' && isPlayer(b)) || (b.kind === 'bouncer' && isPlayer(a))) this.padHit = true;
+  }
+
+  /** Jump pad: launch every player body together so the rider stays in the vehicle. */
+  private launchFromPad(): void {
+    for (let b = this.world.getBodyList(); b; b = b.getNext()) {
+      const t = b.getUserData() as Tag | null;
+      if (!t || !(t.kind === 'rider' || t.kind === 'chassis' || t.kind === 'wheel')) continue;
+      const v = b.getLinearVelocity();
+      b.setLinearVelocity({ x: Math.max(v.x, TUNE.padCarry), y: Math.max(v.y, TUNE.padLaunch) });
+    }
+    const p = this.vehicle.chassis.getPosition();
+    this.fx.dust({ x: p.x, y: p.y - 0.5 });
+    this.hooks.onPad?.();
+  }
 }
