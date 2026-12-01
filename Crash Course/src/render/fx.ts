@@ -47,4 +47,51 @@ export class Fx {
 
   clear(): void { this.ps = []; }
 
+  update(dt: number): void {
+    for (const p of this.ps) {
+      p.life -= dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (p.kind === 'star') p.vy -= 9 * dt;
+      else if (p.kind === 'spark') { p.vx *= 1 - 6 * dt; p.vy *= 1 - 6 * dt; }
+      else { p.vx *= 1 - 3 * dt; p.vy *= 1 - 3 * dt; }
+      p.spin += dt * 6;
+    }
+    this.ps = this.ps.filter((p) => p.life > 0);
+  }
+
+  /** Draws in world space (the context is already set up with the camera transform). */
+  draw(ctx: CanvasRenderingContext2D): void {
+    for (const p of this.ps) {
+      const t = p.life / p.max;
+      ctx.globalAlpha = Math.min(1, t * 1.6);
+      if (p.kind === 'spark') {
+        const len = Math.hypot(p.vx, p.vy) || 1;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 0.05;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - (p.vx / len) * p.size * 2.5, p.y - (p.vy / len) * p.size * 2.5);
+        ctx.stroke();
+      } else if (p.kind === 'star') {
+        ctx.fillStyle = '#ffd23f';
+        ctx.strokeStyle = '#221c19';
+        ctx.lineWidth = 0.02;
+        starPath(ctx, p.x, p.y, p.size, p.spin);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = p.kind === 'poof' ? '#ffffff' : '#c9b48a';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * (1.6 - t * 0.6), 0, Math.PI * 2);
+        ctx.fill();
+        if (p.kind === 'poof') { ctx.strokeStyle = 'rgba(34,28,25,0.5)'; ctx.lineWidth = 0.02; ctx.stroke(); }
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  private add(at: V, vx: number, vy: number, life: number, size: number, kind: Particle['kind']): void {
+    this.ps.push({ x: at.x, y: at.y, vx, vy, life, max: life, size, kind, spin: Math.random() * 6 });
+  }
 }
