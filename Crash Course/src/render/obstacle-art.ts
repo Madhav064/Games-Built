@@ -82,3 +82,54 @@ export function drawStatic(ctx: CanvasRenderingContext2D, b: Body, part?: string
   ctx.strokeStyle = INK; ctx.lineWidth = OL; ctx.stroke();
 }
 
+export function drawBouncer(ctx: CanvasRenderingContext2D, b: Body): void {
+  const { hw, hh } = boxSize(b.getFixtureList()!);
+  ctx.fillStyle = '#3a3f47'; ctx.strokeStyle = INK; ctx.lineWidth = OL;
+  ctx.fillRect(-hw, -hh, hw * 2, hh * 2);
+  ctx.fillStyle = '#35d08a';
+  ctx.fillRect(-hw, hh - 0.09, hw * 2, 0.09);
+  ctx.strokeRect(-hw, -hh, hw * 2, hh * 2);
+  // Up arrows
+  ctx.fillStyle = '#ffffff';
+  for (let x = -hw + 0.45; x < hw - 0.2; x += 0.7) {
+    ctx.beginPath(); ctx.moveTo(x - 0.12, -0.06); ctx.lineTo(x, 0.06); ctx.lineTo(x + 0.12, -0.06); ctx.closePath(); ctx.fill();
+  }
+}
+
+export function drawBall(ctx: CanvasRenderingContext2D, b: Body): void {
+  const c = b.getFixtureList()!.getShape() as CircleShape;
+  const r = c.getRadius();
+  ctx.fillStyle = '#3f444c'; ctx.strokeStyle = INK; ctx.lineWidth = OL;
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  ctx.beginPath(); ctx.ellipse(-r * 0.35, r * 0.35, r * 0.32, r * 0.2, 0.7, 0, Math.PI * 2); ctx.fill();
+}
+
+export function drawPlank(ctx: CanvasRenderingContext2D, b: Body): void {
+  const { hw, hh } = boxSize(b.getFixtureList()!);
+  ctx.fillStyle = '#c0843f'; ctx.strokeStyle = INK; ctx.lineWidth = OL;
+  ctx.fillRect(-hw, -hh, hw * 2, hh * 2);
+  ctx.strokeStyle = 'rgba(100,55,20,0.5)'; ctx.lineWidth = 0.015;
+  ctx.beginPath(); ctx.moveTo(-hw, 0.01); ctx.lineTo(hw, -0.01); ctx.stroke();
+  ctx.strokeStyle = INK; ctx.lineWidth = OL;
+  ctx.strokeRect(-hw, -hh, hw * 2, hh * 2);
+  ctx.fillStyle = '#6b737d';
+  for (const x of [-hw + 0.15, 0, hw - 0.15]) { ctx.beginPath(); ctx.arc(x, 0, 0.035, 0, Math.PI * 2); ctx.fill(); }
+}
+
+export function drawFixtures(ctx: CanvasRenderingContext2D, b: Body, color: string): void {
+  for (let f = b.getFixtureList(); f; f = f.getNext()) {
+    const shape = f.getShape();
+    ctx.beginPath();
+    if (shape.getType() === 'circle') {
+      const c = shape as CircleShape;
+      ctx.arc(c.getCenter().x, c.getCenter().y, c.getRadius(), 0, Math.PI * 2);
+    } else if (shape.getType() === 'polygon') {
+      const poly = shape as PolygonShape;
+      for (let i = 0; i < poly.m_count; i++) ctx.lineTo(poly.m_vertices[i].x, poly.m_vertices[i].y);
+      ctx.closePath();
+    }
+    ctx.fillStyle = color; ctx.fill();
+    ctx.strokeStyle = INK; ctx.lineWidth = OL; ctx.stroke();
+  }
+}
