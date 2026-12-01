@@ -189,3 +189,70 @@ export function drawBackground(ctx: CanvasRenderingContext2D, w: number, h: numb
     ctx.fillRect(0, by - 1, w, h);
   }
 }
+
+/** Calls fn for every repeating cell visible on screen; x is the cell's left edge in screen px. */
+function cells(w: number, offset: number, cell: number, fn: (i: number, x: number) => void): void {
+  const margin = cell * 2;
+  const first = Math.floor((offset - margin) / cell);
+  const last = Math.ceil((offset + w + margin) / cell);
+  for (let i = first; i <= last; i++) fn(i, i * cell - offset);
+}
+
+function cloud(ctx: CanvasRenderingContext2D, x: number, y: number, k: number, color: string, alpha: number): void {
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, k * 0.9, Math.PI, 0);
+  ctx.arc(x + k * 1.1, y - k * 0.3, k * 1.2, Math.PI, 0);
+  ctx.arc(x + k * 2.3, y, k * 0.85, Math.PI, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillRect(x - k * 0.9, y - 1, k * 4.05, k * 0.25);
+  ctx.globalAlpha = 1;
+}
+
+function house(ctx: CanvasRenderingContext2D, x: number, by: number, u: number, i: number, p: Palette, lw: number): void {
+  const wide = 2.2 + hash(i, 33) * 1.2;
+  const tall = 1.5 + hash(i, 34) * 0.9;
+  const bw = u * wide, bh = u * tall;
+  ctx.lineWidth = lw;
+  ctx.strokeStyle = p.outline;
+  // Body
+  ctx.fillStyle = p.house[Math.floor(hash(i, 35) * p.house.length)];
+  ctx.fillRect(x, by - bh, bw, bh);
+  ctx.strokeRect(x, by - bh, bw, bh);
+  // Roof
+  ctx.fillStyle = p.roof[Math.floor(hash(i, 36) * p.roof.length)];
+  ctx.beginPath();
+  ctx.moveTo(x - u * 0.2, by - bh);
+  ctx.lineTo(x + bw / 2, by - bh - u * (0.9 + hash(i, 37) * 0.4));
+  ctx.lineTo(x + bw + u * 0.2, by - bh);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Door + windows
+  ctx.fillStyle = 'rgba(70,50,40,0.85)';
+  const door = hash(i, 38) > 0.5;
+  const dx = door ? x + bw * 0.18 : x + bw * 0.65;
+  ctx.fillRect(dx, by - u * 0.85, u * 0.38, u * 0.85);
+  ctx.fillStyle = '#cfe8f5';
+  const wy = by - bh + u * 0.35;
+  const wxs = door ? [x + bw * 0.5, x + bw * 0.75] : [x + bw * 0.12, x + bw * 0.38];
+  for (const wx of wxs) {
+    ctx.fillRect(wx, wy, u * 0.4, u * 0.4);
+    ctx.strokeRect(wx, wy, u * 0.4, u * 0.4);
+  }
+}
+
+function tree(ctx: CanvasRenderingContext2D, x: number, by: number, u: number, p: Palette, lw: number): void {
+  ctx.lineWidth = lw;
+  ctx.strokeStyle = p.outline;
+  ctx.fillStyle = p.trunk;
+  ctx.fillRect(x - u * 0.1, by - u * 1.2, u * 0.2, u * 1.2);
+  ctx.strokeRect(x - u * 0.1, by - u * 1.2, u * 0.2, u * 1.2);
+  ctx.fillStyle = p.tree;
+  ctx.beginPath();
+  ctx.arc(x, by - u * 1.9, u * 0.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+}
