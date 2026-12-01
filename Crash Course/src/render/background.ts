@@ -61,3 +61,71 @@ const PALETTES: Record<Theme, Palette> = {
     haze: 'rgba(213,222,228,0.3)',
   },
 };
+
+/** Deterministic 0..1 noise for an integer cell. */
+function hash(i: number, seed: number): number {
+  let x = Math.imul(i ^ (seed * 374761393), 668265263) ^ 0x5bd1e995;
+  x = Math.imul(x ^ (x >>> 13), 1274126177);
+  return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+}
+
+export interface BgCamera { x: number; y: number; scale: number }
+
+export function drawBackground(ctx: CanvasRenderingContext2D, w: number, h: number, cam: BgCamera, theme: Theme, time: number): void {
+  const p = PALETTES[theme];
+  const s = cam.scale;
+  // Screen y of a backdrop baseline for a layer with parallax factor f, lifted liftM metres.
+  const base = (f: number, liftM: number) => h / 2 + (cam.y * f - liftM) * s;
+
+  // Sky
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, p.sky[0]);
+  g.addColorStop(0.55, p.sky[1]);
+  g.addColorStop(1, p.sky[2]);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+
+  // Sun
+  if (p.sun) {
+    const sx = w * 0.76 - cam.x * s * 0.01;
+    const sy = theme === 'sunset' ? base(0.05, 2.2) : h * 0.18;
+    const r = s * (theme === 'sunset' ? 1.4 : 0.85);
+    const glow = ctx.createRadialGradient(sx, sy, r * 0.6, sx, sy, r * 3.2);
+    glow.addColorStop(0, p.sunGlow);
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(sx - r * 3.2, sy - r * 3.2, r * 6.4, r * 6.4);
+    ctx.fillStyle = p.sun;
+    ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Clouds (drift slowly on their own as well as with the camera)
+  cells(w, cam.x * s * 0.05 + time * s * 0.15, s * 9, (i, x) => {
+    if (hash(i, 1) < 0.35) return;
+    const y = h * (0.08 + hash(i, 2) * 0.28);
+    const k = s * (0.5 + hash(i, 3) * 0.5);
+    cloud(ctx, x + hash(i, 4) * s * 4, y, k, p.cloud, theme === 'overcast' ? 0.85 : 0.95);
+  });
+
+  // Far skyline
+  {
+    const by = base(0.12, -0.4);
+    const sz = 0.5;
+    ctx.fillStyle = p.far;
+    cells(w, cam.x * s * 0.12, s * 2.6 * sz * 1.6, (i, x) => {
+      const bw = s * sz * (1.6 + hash(i, 11) * 1.6);
+      const bh = s * sz * (3 + hash(i, 12) * 9);
+      ctx.fillStyle = p.far;
+      ctx.fillRect(x, by - bh, bw, bh + h);
+      if (hash(i, 13) > 0.6) ctx.fillRect(x + bw * 0.4, by - bh - s * sz * 1.2, s * sz * 0.15, s * sz * 1.2); // antenna
+      // Windows
+      ctx.fillStyle = p.farWin;
+      const ww = s * sz * 0.28;
+      for (let wy = by - bh + ww; wy < by - ww; wy += ww * 2.2) {
+        for (let wx = x + ww * 0.8; wx < x + bw - ww; wx += ww * 2) {
+          if (hash(Math.floor(wx * 7 + wy * 13), 14) > 0.45) ctx.fillRect(wx, wy, ww, ww * 1.2);
+        }
+      }
+    });
+  }
+}
