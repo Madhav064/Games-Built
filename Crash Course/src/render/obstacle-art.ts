@@ -28,3 +28,57 @@ export function drawCrate(ctx: CanvasRenderingContext2D, b: Body): void {
   ctx.strokeRect(-hw, -hh, hw * 2, hh * 2);
 }
 
+export function drawStatic(ctx: CanvasRenderingContext2D, b: Body, part?: string): void {
+  const f = b.getFixtureList()!;
+  const poly = f.getShape() as PolygonShape;
+  const verts = poly.m_vertices.slice(0, poly.m_count);
+  const path = () => { ctx.beginPath(); verts.forEach((v, i) => (i ? ctx.lineTo(v.x, v.y) : ctx.moveTo(v.x, v.y))); ctx.closePath(); };
+  if (part === 'block') {
+    const { hw, hh } = boxSize(f);
+    ctx.fillStyle = '#b8644a';
+    ctx.fillRect(-hw, -hh, hw * 2, hh * 2);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(-hw, -hh, hw * 2, hh * 2); ctx.clip();
+    ctx.strokeStyle = '#e6d3b8'; ctx.lineWidth = 0.035;
+    ctx.beginPath();
+    const bh = 0.2, bw = 0.42;
+    for (let row = 0, y = -hh; y < hh; y += bh, row++) {
+      ctx.moveTo(-hw, y); ctx.lineTo(hw, y);
+      for (let x = -hw + (row % 2 ? bw / 2 : 0); x < hw; x += bw) { ctx.moveTo(x, y); ctx.lineTo(x, y + bh); }
+    }
+    ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = INK; ctx.lineWidth = OL;
+    ctx.strokeRect(-hw, -hh, hw * 2, hh * 2);
+    return;
+  }
+  // Ramps and pivots: concrete with a hazard-striped running surface.
+  path();
+  ctx.fillStyle = '#a9b2bb'; ctx.fill();
+  ctx.save(); path(); ctx.clip();
+  ctx.fillStyle = 'rgba(0,0,0,0.12)';
+  let minY = Infinity;
+  for (const v of verts) minY = Math.min(minY, v.y);
+  ctx.fillRect(-50, minY, 100, 0.18);
+  ctx.restore();
+  if (part === 'ramp') {
+    // Longest sloped edge = the running surface
+    let best = 0, bi = 0;
+    for (let i = 0; i < verts.length; i++) {
+      const a = verts[i], c = verts[(i + 1) % verts.length];
+      const len = Math.hypot(c.x - a.x, c.y - a.y);
+      if (Math.abs(c.y - a.y) > 0.05 && Math.abs(c.x - a.x) > 0.05 && len > best) { best = len; bi = i; }
+    }
+    const a = verts[bi], c = verts[(bi + 1) % verts.length];
+    ctx.lineCap = 'butt';
+    ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 0.14;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.stroke();
+    ctx.strokeStyle = INK; ctx.setLineDash([0.2, 0.2]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.lineCap = 'round';
+  }
+  path();
+  ctx.strokeStyle = INK; ctx.lineWidth = OL; ctx.stroke();
+}
+
