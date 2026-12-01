@@ -149,4 +149,57 @@ export class Run {
     this.rules(dt);
   }
 
+  private rules(dt: number): void {
+    const { rider, vehicle } = this;
+    const torso = rider.torso.getPosition();
+    // Stuck = tipped well over and barely moving (e.g. resting on the push handle).
+    const angle = vehicle.chassis.getAngle();
+    const tipped = Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) > 0.95;
+    const slow = vehicle.chassis.getLinearVelocity().length() < 0.4;
+    this.stuckTime = tipped && slow ? this.stuckTime + dt : 0;
+
+    if (!this.ending && torso.x >= this.def.finishX && !rider.knockedOut) {
+      this.state = 'won';
+      const [three, two] = this.def.stars;
+      this.stars = this.time <= three ? 3 : this.time <= two ? 2 : 1;
+      this.hooks.onFinish?.();
+      return;
+    }
+    if (!this.ending) {
+      if (torso.y < this.level.killY) this.lose('Fell into the pit');
+      else if (rider.knockedOut) this.lose('Knocked out cold');
+      else if (!rider.attached) this.lose('Thrown off');
+      else if (this.stuckTime > 1.0) {
+        // Flipped and stuck: spill the rider out so the run ends in a tumble, not a freeze.
+        const seat = rider.grips.find((g) => g.name === 'seat');
+        if (seat) rider.breakGrip(seat);
+        const up = vehicle.chassis.getWorldVector({ x: 0, y: 1 });
+        rider.torso.applyLinearImpulse({ x: -up.x * 60, y: Math.abs(up.y) * 30 + 40 }, rider.torso.getWorldCenter(), true);
+        this.lose('Flipped over');
+      }
+      return;
+    }
+    // Lost: let the crash play out so every break is seen, then end once the body is still.
+    const e = this.ending;
+    e.t += dt;
+    e.rest = this.riderAtRest() ? e.rest + dt : 0;
+    const falling = torso.y < this.level.killY; // bottomless pit: no point waiting
+    if ((falling && e.t > 0.6) || (e.t > WIPEOUT.minWait && e.rest > WIPEOUT.restFor) || e.t > WIPEOUT.maxWait) {
+      this.state = 'wipeout';
+    }
+  }
+
+  private lose(reason: string): void {
+    this.wipeReason = reason;
+    this.ending = { t: 0, rest: 0 };
+  }
+
+  /** True when every body part has (nearly) stopped moving. */
+  private riderAtRest(): boolean {
+    for (const b of this.rider.parts.values()) {
+      if (b.getLinearVelocity().length() > WIPEOUT.restSpeed || Math.abs(b.getAngularVelocity()) > WIPEOUT.restSpin) return false;
+    }
+    return true;
+  }
+
 }
