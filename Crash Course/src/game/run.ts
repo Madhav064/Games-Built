@@ -202,4 +202,28 @@ export class Run {
     return true;
   }
 
+  private onPostSolve(contact: Contact, impulse: ContactImpulse): void {
+    const n = impulse.normalImpulses;
+    const imp = Math.max(n[0] ?? 0, n[1] ?? 0);
+    if (imp <= 0) return;
+    this.noteImpact(contact, imp);
+    for (const f of [contact.getFixtureA(), contact.getFixtureB()]) {
+      const body = f.getBody();
+      const tag = body.getUserData() as Tag | null;
+      if (!tag || tag.kind !== 'rider') continue;
+      const dv = imp / body.getMass();
+      const part = tag.part ?? '?';
+      this.dvPeak[part] = Math.max(this.dvPeak[part] ?? 0, dv);
+      const crack = (part === 'head' ? TUNE.skullFractureDv : part === 'torso' ? TUNE.torsoFractureDv : TUNE.fractureDv) + this.padding;
+      if (dv > crack) this.pendingFractures.add(body);
+      if (part === 'head' && dv > TUNE.koDv + this.padding) this.pendingKO = true;
+      else if (part !== 'torso' && part !== 'head' && dv > TUNE.popDv) this.pendingPops.add(body);
+      if (dv > TUNE.starDv && this.time - this.lastStarFx > 0.25) {
+        this.lastStarFx = this.time;
+        const p = body.getPosition();
+        this.fx.stars({ x: p.x, y: p.y }, 3);
+      }
+    }
+  }
+
 }
