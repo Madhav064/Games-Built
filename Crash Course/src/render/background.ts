@@ -128,4 +128,64 @@ export function drawBackground(ctx: CanvasRenderingContext2D, w: number, h: numb
       }
     });
   }
+
+  // Rolling hills with tree clumps
+  {
+    const by = base(0.25, 0.2);
+    const off = cam.x * s * 0.25;
+    const yAt = (sx: number) => {
+      const u = (sx + off) / s;
+      return by - s * (1.4 + Math.sin(u * 0.21) * 0.9 + Math.sin(u * 0.53 + 1.3) * 0.45);
+    };
+    ctx.fillStyle = p.hill;
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    for (let x = 0; x <= w + 16; x += 16) ctx.lineTo(x, yAt(x));
+    ctx.lineTo(w, h);
+    ctx.fill();
+    ctx.fillStyle = p.hillTree;
+    cells(w, off, s * 1.3, (i, x) => {
+      if (hash(i, 21) < 0.55) return;
+      const r = s * (0.3 + hash(i, 22) * 0.3);
+      const y = yAt(x) + r * 0.4;
+      ctx.beginPath();
+      ctx.arc(x, y - r * 0.6, r, 0, Math.PI * 2);
+      ctx.arc(x + r * 0.7, y - r * 0.3, r * 0.75, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  // Suburban houses and trees
+  {
+    const by = base(0.4, 0.1);
+    const sz = 0.5;
+    const lw = Math.max(1, s * 0.022);
+    ctx.lineJoin = 'round';
+    cells(w, cam.x * s * 0.4, s * 4.2 * sz, (i, x) => {
+      const r = hash(i, 31);
+      if (r < 0.62) house(ctx, x + s * sz * 0.4, by, s * sz, i, p, lw);
+      else if (r < 0.9) tree(ctx, x + s * sz * 1.8, by, s * sz * (0.9 + hash(i, 32) * 0.4), p, lw);
+    });
+    // Ground strip the houses stand on, then a light haze to push the layer back.
+    ctx.fillStyle = p.hillTree;
+    ctx.fillRect(0, by, w, h);
+    ctx.fillStyle = p.haze;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  // Near bushes
+  {
+    const by = base(0.7, 0.05);
+    ctx.fillStyle = p.bush;
+    cells(w, cam.x * s * 0.7, s * 1.8, (i, x) => {
+      if (hash(i, 41) < 0.5) return;
+      const r = s * (0.35 + hash(i, 42) * 0.35);
+      ctx.beginPath();
+      ctx.arc(x, by, r, Math.PI, 0);
+      ctx.arc(x + r * 0.9, by, r * 0.75, Math.PI, 0);
+      ctx.arc(x - r * 0.8, by, r * 0.6, Math.PI, 0);
+      ctx.fill();
+    });
+    ctx.fillRect(0, by - 1, w, h);
+  }
 }
