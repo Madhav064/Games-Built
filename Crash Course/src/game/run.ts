@@ -41,3 +41,55 @@ export interface RunHooks {
   onFinish?(): void;
 }
 
+export class Run {
+  readonly world: World;
+  readonly level: BuiltLevel;
+  readonly vehicle: Vehicle;
+  readonly rider: Rider;
+  readonly setup: RunSetup;
+  state: RunState = 'playing';
+  time = 0;
+  wipeReason = '';
+  /** Stars earned on a win (1-3). */
+  stars = 0;
+  /** Biggest single-hit speed change per rider part (tuning aid). */
+  dvPeak: Record<string, number> = {};
+
+  /** Set once the run is lost: we wait for the ragdoll to come to rest before ending it. */
+  private ending: { t: number; rest: number } | null = null;
+  private stuckTime = 0;
+  private readonly pendingPops = new Set<Body>();
+  private readonly pendingFractures = new Set<Body>();
+  private pendingKO = false;
+  private padHit = false;
+  private padCooldown = 0;
+  private lastStarFx = 0;
+  private readonly impacts = new Map<ImpactKind, { s: number; x: number }>();
+  private koSent = false;
+  private ejectSent = false;
+  /** Extra hit bones take before cracking: padding upgrade + rider toughness (may be negative). */
+  private readonly padding: number;
+
+  constructor(setup: RunSetup, private readonly fx: Fx, private readonly hooks: RunHooks = {}) {
+    this.setup = setup;
+    this.padding = paddingBonus(setup.upgrades) + setup.rider.toughness;
+    this.world = new World({ gravity: { x: 0, y: -10 } });
+    this.level = buildLevel(this.world, setup.level);
+    this.vehicle = new Vehicle(this.world, setup.vehicle, vehicleStats(setup.vehicle, setup.upgrades), setup.level.start);
+    this.rider = new Rider(this.world, this.vehicle.chassis, setup.vehicle.pose, setup.rider.look, setup.rider.grip);
+    this.world.on('post-solve', (c, i) => this.onPostSolve(c, i));
+    this.world.on('begin-contact', (c) => this.onBeginContact(c));
+  }
+
+  get def(): LevelDef { return this.setup.level; }
+
+  /** Seconds since the run was lost (0 while still riding). */
+  get endingFor(): number { return this.ending?.t ?? 0; }
+
+  /** 0..1 distance from start to the finish line. */
+  get progress(): number {
+    const start = this.def.start.x;
+    return Math.max(0, Math.min(1, (this.rider.torso.getPosition().x - start) / (this.def.finishX - start)));
+  }
+
+}
