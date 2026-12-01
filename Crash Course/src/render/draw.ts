@@ -88,3 +88,53 @@ export function panel(ctx: CanvasRenderingContext2D, x: number, y: number, w: nu
   ctx.strokeStyle = INK; ctx.lineWidth = lw; ctx.stroke();
 }
 
+/** A filled, outlined polygon. */
+export function shape(ctx: CanvasRenderingContext2D, pts: [number, number][], fill: string, lw = OL): void {
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  ctx.fillStyle = fill; ctx.fill();
+  if (lw > 0) { ctx.strokeStyle = INK; ctx.lineWidth = lw; ctx.stroke(); }
+}
+
+/** Mixes two #rrggbb colours: t = 0 gives a, 1 gives b. */
+export function mix(a: string, b: string, t: number): string {
+  const p = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
+  const c = [0, 1, 2].map((i) => Math.round(p(a, i) + (p(b, i) - p(a, i)) * t));
+  return `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** Path of a capsule along local x from a to b. */
+export function capsulePath(ctx: CanvasRenderingContext2D, a: number, b: number, r: number): void {
+  ctx.beginPath();
+  ctx.arc(a, 0, r, Math.PI / 2, Math.PI * 1.5);
+  ctx.arc(b, 0, r, -Math.PI / 2, Math.PI / 2);
+  ctx.closePath();
+}
+
+/**
+ * Cel shading lit from the sky: darkens the side of a capsule facing the ground and adds a soft
+ * highlight on the side facing up. `angle` is the body's world angle, so light stays put as it tumbles.
+ */
+export function shadeCapsule(ctx: CanvasRenderingContext2D, a: number, b: number, r: number, angle: number): void {
+  const c = -Math.cos(angle);
+  const side = c >= 0 ? 1 : -1; // local y side facing the ground
+  const k = Math.min(1, Math.abs(c) * 2.5);
+  if (k < 0.05) return;
+  ctx.save();
+  capsulePath(ctx, a, b, r);
+  ctx.clip();
+  ctx.fillStyle = `rgba(50,25,15,${0.2 * k})`;
+  ctx.fillRect(a - r, side > 0 ? r * 0.2 : -r - 0.01, b - a + 2 * r, r * 0.8 + 0.01);
+  ctx.strokeStyle = `rgba(255,255,255,${0.28 * k})`;
+  ctx.lineWidth = r * 0.28;
+  ctx.beginPath(); ctx.moveTo(a, -side * r * 0.5); ctx.lineTo(b, -side * r * 0.5); ctx.stroke();
+  ctx.restore();
+}
+
+/** A thin shine line along a polyline (on chrome, plastic, paint). */
+export function glint(ctx: CanvasRenderingContext2D, pts: [number, number][], w = 0.018, alpha = 0.55): void {
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.strokeStyle = `rgba(255,255,255,${alpha})`; ctx.lineWidth = w; ctx.stroke();
+}
