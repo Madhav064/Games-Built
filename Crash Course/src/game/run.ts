@@ -92,4 +92,61 @@ export class Run {
     return Math.max(0, Math.min(1, (this.rider.torso.getPosition().x - start) / (this.def.finishX - start)));
   }
 
+  tick(dt: number, controls: Controls): void {
+    const { rider, vehicle, fx } = this;
+    const riderOn = rider.attached && !rider.knockedOut && this.state === 'playing';
+    vehicle.drive(controls, riderOn);
+    this.level.update(this.time, dt);
+    this.world.step(dt, 10, 4);
+
+    // World changes are only allowed outside the step.
+    if (this.time > 0.3) {
+      const cracked: string[] = [];
+      for (const part of this.pendingFractures) {
+        if (rider.fracture(part, this.time)) {
+          cracked.push((part.getUserData() as Tag).part ?? '');
+          const p = part.getPosition();
+          fx.impact({ x: p.x, y: p.y });
+        }
+      }
+      if (cracked.length) this.hooks.onFracture?.(cracked);
+      for (const part of this.pendingPops) {
+        const at = rider.popPart(part);
+        if (at) { fx.poof(at); this.hooks.onBigHit?.(0.25); this.hooks.onPop?.(); }
+      }
+      if (this.pendingKO) rider.knockOut();
+      for (const [kind, h] of this.impacts) this.hooks.onImpact?.(kind, h.s, h.x);
+    }
+    this.impacts.clear();
+    this.pendingFractures.clear();
+    this.pendingPops.clear();
+    this.pendingKO = false;
+    this.padCooldown -= dt;
+    if (this.padHit && this.padCooldown <= 0) { this.launchFromPad(); this.padCooldown = 0.6; }
+    this.padHit = false;
+
+    const invDt = 1 / dt;
+    for (const g of rider.grips) {
+      if (g.broken) continue;
+      const f = g.joint.getReactionForce(invDt).length();
+      g.peak = Math.max(g.peak, f);
+      if (f > g.breakForce * TUNE.gripScale) rider.breakGrip(g);
+    }
+    for (const j of rider.joints) {
+      if (j.popped) continue;
+      const f = j.joint.getReactionForce(invDt).length();
+      j.peak = Math.max(j.peak, f);
+      if (j.canPop && f > TUNE.popForce) {
+        const at = rider.popPart(j.child);
+        if (at) { fx.poof(at); this.hooks.onPop?.(); }
+      }
+    }
+    if (rider.knockedOut && !this.koSent) { this.koSent = true; this.hooks.onKnockout?.(); }
+    if (!rider.attached && !this.ejectSent) { this.ejectSent = true; this.hooks.onEject?.(); }
+
+    if (this.state !== 'playing') return;
+    this.time += dt;
+    this.rules(dt);
+  }
+
 }
