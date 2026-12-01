@@ -83,3 +83,52 @@ export function drawGround(ctx: CanvasRenderingContext2D, level: BuiltLevel, cam
   }
 }
 
+export function drawFinish(ctx: CanvasRenderingContext2D, level: BuiltLevel): void {
+  const x = level.def.finishX;
+  const y = groundY(level.def.ground, x);
+  const span = 2.6, top = 3.6;
+  ctx.lineWidth = OL;
+  ctx.strokeStyle = INK;
+  for (const px of [x, x + span]) {
+    ctx.fillStyle = '#e8e8e8';
+    ctx.fillRect(px - 0.07, y, 0.14, top);
+    ctx.strokeRect(px - 0.07, y, 0.14, top);
+  }
+  const cells = 9, rows = 2, size = span / cells;
+  for (let i = 0; i < cells; i++) {
+    for (let j = 0; j < rows; j++) {
+      ctx.fillStyle = (i + j) % 2 ? INK : '#ffffff';
+      ctx.fillRect(x + i * size, y + top - (j + 1) * size, size, size);
+    }
+  }
+  ctx.strokeRect(x, y + top - rows * size, span, rows * size);
+}
+
+export function drawChain(ctx: CanvasRenderingContext2D, a: V, b: { x: number; y: number }): void {
+  ctx.lineCap = 'butt';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.09;
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  ctx.strokeStyle = '#9aa3ad';
+  ctx.lineWidth = 0.05;
+  ctx.setLineDash([0.12, 0.06]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.lineCap = 'round';
+  // Anchor bolt
+  ctx.fillStyle = '#6b737d';
+  ctx.beginPath(); ctx.arc(a.x, a.y, 0.12, 0, Math.PI * 2); ctx.fill();
+  ctx.lineWidth = OL; ctx.strokeStyle = INK; ctx.stroke();
+}
+
+// ---------------- bodies ----------------
+
+export function groundY(lines: V[][], x: number): number {
+  for (const line of lines) {
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1], b = line[i];
+      if (x >= a.x && x <= b.x && b.x > a.x) return a.y + ((x - a.x) / (b.x - a.x)) * (b.y - a.y);
+    }
+  }
+  return 0;
+}
