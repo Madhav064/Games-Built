@@ -134,3 +134,75 @@ function ghost(ctx: CanvasRenderingContext2D, b: Body): void {
     ctx.stroke();
   }
 }
+
+function bone(ctx: CanvasRenderingContext2D, part: string, rider: Rider, x: XrayView): void {
+  const geo = rider.geo.get(part);
+  const bone = rider.bones.get(part);
+  if (!geo || !bone) return;
+  const fresh = x.parts.includes(part);
+  const broken = bone.broken;
+  const pulse = x.calm ? 1 : 0.75 + 0.25 * Math.sin(x.t * 30);
+  const col = broken ? (fresh ? `rgba(255,${Math.round(70 * pulse)},${Math.round(60 * pulse)},1)` : '#ff7a6a') : '#eaf6ff';
+  const edge = broken ? '#7a0d0d' : '#7fb6d9';
+  if (broken) ctx.shadowColor = 'rgba(255,60,50,0.95)';
+  else ctx.shadowColor = 'rgba(150,215,255,0.9)';
+  ctx.fillStyle = col;
+  ctx.strokeStyle = edge;
+  ctx.lineWidth = 0.012;
+
+  if (part === 'head') { skull(ctx, geo.half * 1.18, broken); return; }
+  if (part === 'torso') { ribcage(ctx, geo.len, col, edge, broken, bone.crackAt); return; }
+
+  const L = geo.len;
+  const t = Math.max(0.02, geo.half * 0.36);
+  const a = -L / 2 + t * 0.6, b = L / 2 - t * 0.6;
+  if (!broken) {
+    longBone(ctx, a, b, t, col, edge);
+    return;
+  }
+  // Snapped in two: the far half kinks away from the crack, with a jagged red break line.
+  const c = bone.crackAt * L;
+  const gap = 0.015;
+  longBone(ctx, a, c - gap, t, col, edge, 'start');
+  ctx.save();
+  ctx.translate(c, 0);
+  ctx.rotate(0.32);
+  ctx.translate(-c, t * 0.4);
+  longBone(ctx, c + gap, b, t, col, edge, 'end');
+  ctx.restore();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#ffd7d2';
+  ctx.lineWidth = 0.014;
+  ctx.beginPath();
+  ctx.moveTo(c - 0.01, -t * 2.2);
+  ctx.lineTo(c + 0.025, -t * 0.9);
+  ctx.lineTo(c - 0.02, 0);
+  ctx.lineTo(c + 0.03, t * 0.9);
+  ctx.lineTo(c - 0.005, t * 2.2);
+  ctx.stroke();
+  // Little shards
+  ctx.fillStyle = col;
+  for (const [dx, dy, s] of [[0.03, t * 2.4, 0.018], [-0.035, -t * 2.6, 0.014], [0.05, -t * 2, 0.012]] as const) {
+    ctx.beginPath(); ctx.moveTo(c + dx, dy); ctx.lineTo(c + dx + s, dy + s * 0.4); ctx.lineTo(c + dx + s * 0.2, dy + s * 1.2); ctx.closePath(); ctx.fill();
+  }
+}
+
+function skull(ctx: CanvasRenderingContext2D, r: number, broken: boolean): void {
+  // Cranium + jaw
+  ctx.beginPath(); ctx.arc(-0.01, 0.02, r * 0.82, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  roundRect(ctx, 0.0, -r * 0.82, r * 0.72, r * 0.42, 0.03); ctx.fill(); ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#0a1a30';
+  ctx.beginPath(); ctx.ellipse(r * 0.42, r * 0.08, r * 0.2, r * 0.24, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(r * 0.68, -r * 0.2); ctx.lineTo(r * 0.78, -r * 0.42); ctx.lineTo(r * 0.6, -r * 0.42); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#0a1a30'; ctx.lineWidth = 0.01;
+  ctx.beginPath();
+  for (let i = 0; i < 4; i++) { const x = r * (0.12 + i * 0.13); ctx.moveTo(x, -r * 0.55); ctx.lineTo(x, -r * 0.75); }
+  ctx.stroke();
+  if (broken) {
+    ctx.strokeStyle = '#ffd7d2'; ctx.lineWidth = 0.014;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.2, r * 0.82); ctx.lineTo(-r * 0.05, r * 0.5); ctx.lineTo(-r * 0.25, r * 0.3); ctx.lineTo(-r * 0.1, r * 0.05);
+    ctx.stroke();
+  }
+}
