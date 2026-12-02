@@ -206,3 +206,62 @@ function skull(ctx: CanvasRenderingContext2D, r: number, broken: boolean): void 
     ctx.stroke();
   }
 }
+
+function ribcage(ctx: CanvasRenderingContext2D, L: number, col: string, edge: string, broken: boolean, crackAt: number): void {
+  const a = -L / 2, b = L / 2;
+  // Pelvis
+  ctx.beginPath(); ctx.ellipse(a + 0.04, 0, 0.07, 0.12, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  // Spine (back side is local +y)
+  ctx.fillStyle = col;
+  for (let x = a + 0.1; x < b - 0.01; x += 0.05) {
+    roundRect(ctx, x, 0.035, 0.038, 0.045, 0.01); ctx.fill(); ctx.stroke();
+  }
+  // Ribs curve from the spine round to the breastbone at the front (-y)
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 0.022;
+  const brokenRib = broken ? Math.min(4, Math.max(0, Math.floor((crackAt + 0.25) * 10))) : -1;
+  for (let k = 0; k < 5; k++) {
+    const x = b - 0.07 - k * 0.055;
+    ctx.strokeStyle = k === brokenRib ? '#ff3b30' : col;
+    ctx.beginPath();
+    ctx.moveTo(x, 0.05);
+    ctx.quadraticCurveTo(x + 0.06, -0.06, x - 0.02, -0.11);
+    ctx.stroke();
+    if (k === brokenRib) {
+      ctx.save();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#ffd7d2'; ctx.lineWidth = 0.01;
+      ctx.beginPath(); ctx.moveTo(x + 0.02, -0.01); ctx.lineTo(x + 0.05, -0.03); ctx.lineTo(x + 0.03, -0.05); ctx.lineTo(x + 0.06, -0.07); ctx.stroke();
+      ctx.restore();
+    }
+  }
+  ctx.strokeStyle = col; ctx.lineWidth = 0.026;
+  ctx.beginPath(); ctx.moveTo(b - 0.06, -0.11); ctx.lineTo(b - 0.3, -0.11); ctx.stroke();
+  // Collarbone
+  ctx.beginPath(); ctx.moveTo(b - 0.01, 0.04); ctx.lineTo(b - 0.03, -0.1); ctx.stroke();
+  void edge;
+}
+
+// ---------------- HUD: bone chart ----------------
+
+function longBone(ctx: CanvasRenderingContext2D, a: number, b: number, t: number, col: string, edge: string, half?: 'start' | 'end'): void {
+  ctx.lineCap = 'butt';
+  ctx.strokeStyle = edge;
+  ctx.lineWidth = t * 2 + 0.012;
+  ctx.beginPath(); ctx.moveTo(a, 0); ctx.lineTo(b, 0); ctx.stroke();
+  ctx.strokeStyle = col;
+  ctx.lineWidth = t * 2;
+  ctx.stroke();
+  ctx.lineCap = 'round';
+  ctx.fillStyle = col;
+  ctx.strokeStyle = edge;
+  ctx.lineWidth = 0.012;
+  const knob = (x: number) => {
+    for (const dy of [-t * 0.75, t * 0.75]) {
+      ctx.beginPath(); ctx.arc(x, dy, t * 1.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.rect(x - t * 0.6, -t * 1.2, t * 1.2, t * 2.4); ctx.fill();
+  };
+  if (half !== 'end') knob(a);
+  if (half !== 'start') knob(b);
+}
