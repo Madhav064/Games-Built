@@ -61,4 +61,76 @@ export function drawXray(ctx: CanvasRenderingContext2D, bodies: Body[], rider: R
   }
   ctx.shadowBlur = 0;
   ctx.globalAlpha = 1;
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // Scanlines
+  ctx.fillStyle = `rgba(150,220,255,${0.05 * e})`;
+  for (let y = (x.t * 60) % 4; y < h; y += 4) ctx.fillRect(0, y, w, 1);
+  // Title
+  const pop = Math.min(1, x.t / 0.12);
+  const size = Math.min(w, h) * 0.085 * (0.6 + 0.4 * easeOutBack(pop));
+  ctx.save();
+  ctx.globalAlpha = e;
+  ctx.translate(w / 2, h * 0.84);
+  ctx.rotate(-0.06);
+  ctx.font = `900 ${size}px system-ui, 'Segoe UI', sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = size * 0.16;
+  ctx.strokeStyle = '#1a0f0f';
+  ctx.strokeText('CRACK!', 0, 0);
+  ctx.fillStyle = '#ff4a3d';
+  ctx.fillText('CRACK!', 0, 0);
+  ctx.rotate(0.06);
+  const sub = x.parts.map((p) => BONE_NAMES[p] ?? p).join(' + ');
+  ctx.font = `800 ${size * 0.34}px system-ui, 'Segoe UI', sans-serif`;
+  ctx.lineWidth = size * 0.08;
+  ctx.strokeText(sub, 0, size * 0.72);
+  ctx.fillStyle = '#e9f6ff';
+  ctx.fillText(sub, 0, size * 0.72);
+  ctx.restore();
+  // Camera flash
+  if (x.flash > 0) {
+    ctx.fillStyle = `rgba(235,248,255,${x.flash})`;
+    ctx.fillRect(0, 0, w, h);
+  }
+}
+
+function flesh(ctx: CanvasRenderingContext2D, part: string, rider: Rider): void {
+  const geo = rider.geo.get(part);
+  if (!geo) return;
+  ctx.strokeStyle = 'rgba(110,190,255,0.22)';
+  ctx.fillStyle = 'rgba(110,190,255,0.22)';
+  if (part === 'head') {
+    ctx.beginPath(); ctx.arc(0, 0, geo.half, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(160,220,255,0.55)'; ctx.lineWidth = 0.015; ctx.stroke();
+    return;
+  }
+  const a = -geo.len / 2, b = geo.len / 2;
+  ctx.lineWidth = geo.half * 2;
+  ctx.beginPath(); ctx.moveTo(a, 0); ctx.lineTo(b, 0); ctx.stroke();
+  ctx.strokeStyle = 'rgba(160,220,255,0.45)'; ctx.lineWidth = 0.012;
+  ctx.beginPath();
+  ctx.arc(a, 0, geo.half, Math.PI / 2, Math.PI * 1.5); ctx.lineTo(b, -geo.half);
+  ctx.arc(b, 0, geo.half, -Math.PI / 2, Math.PI / 2); ctx.closePath();
+  ctx.stroke();
+}
+
+function ghost(ctx: CanvasRenderingContext2D, b: Body): void {
+  ctx.strokeStyle = 'rgba(140,210,255,0.35)';
+  ctx.lineWidth = 0.025;
+  for (let f = b.getFixtureList(); f; f = f.getNext()) {
+    const shape = f.getShape();
+    ctx.beginPath();
+    if (shape.getType() === 'circle') {
+      const c = shape as CircleShape;
+      ctx.arc(c.getCenter().x, c.getCenter().y, c.getRadius(), 0, Math.PI * 2);
+    } else {
+      const poly = shape as PolygonShape;
+      for (let i = 0; i < poly.m_count; i++) ctx.lineTo(poly.m_vertices[i].x, poly.m_vertices[i].y);
+      ctx.closePath();
+    }
+    ctx.stroke();
+  }
 }
