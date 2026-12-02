@@ -117,3 +117,74 @@ function drawShin(ctx: CanvasRenderingContext2D, a: number, b: number, r: number
   drawShoe(ctx, b, ink, back ? mix(LOOK.shoe, INK, 0.18) : LOOK.shoe, LOOK.sole);
 }
 
+/** Sneaker at the end of the shin: u runs along the shin, toes point along local +y. */
+function drawShoe(ctx: CanvasRenderingContext2D, b: number, ink: string, shoe: string, sole: string): void {
+  const path = () => {
+    ctx.beginPath();
+    ctx.moveTo(b - 0.075, -0.06);
+    ctx.lineTo(b - 0.065, 0.06);
+    ctx.quadraticCurveTo(b - 0.05, 0.215, b + 0.02, 0.22);
+    ctx.quadraticCurveTo(b + 0.08, 0.22, b + 0.08, 0.16);
+    ctx.lineTo(b + 0.08, -0.06);
+    ctx.quadraticCurveTo(b + 0.08, -0.09, b + 0.045, -0.09);
+    ctx.lineTo(b - 0.05, -0.085);
+    ctx.closePath();
+  };
+  path();
+  ctx.fillStyle = shoe; ctx.fill();
+  ctx.save();
+  path(); ctx.clip();
+  ctx.fillStyle = sole; ctx.fillRect(b + 0.04, -0.1, 0.05, 0.34); // sole
+  ctx.fillStyle = mix(shoe, INK, 0.12); ctx.fillRect(b - 0.1, 0.13, 0.2, 0.1); // toe cap
+  ctx.restore();
+  ctx.strokeStyle = mix(shoe, INK, 0.45); ctx.lineWidth = 0.014;
+  ctx.beginPath();
+  for (const v of [0.0, 0.045, 0.09]) { ctx.moveTo(b - 0.065, v); ctx.lineTo(b - 0.025, v + 0.012); }
+  ctx.stroke();
+  path();
+  ctx.strokeStyle = ink; ctx.lineWidth = OL; ctx.stroke();
+}
+
+// ---------------- head ----------------
+
+/** Side-profile head of radius r, facing +x. Also used for the shop portraits. */
+export function drawHead(ctx: CanvasRenderingContext2D, r: number, ko: boolean, ink: string, LOOK: RiderLook): void {
+  const style = LOOK.hairStyle ?? 'short';
+  const shadeSkin = mix(LOOK.skin, LOOK.skinBack, 0.85);
+
+  if (style === 'ponytail') drawPonytail(ctx, r, ink, LOOK.hair);
+
+  // Skull + nose + jaw as one silhouette: ink pass, then fill pass.
+  const parts = () => {
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.moveTo(r * 1.19, -r * 0.04); ctx.arc(r * 0.98, -r * 0.04, r * 0.21, 0, Math.PI * 2);
+    ctx.moveTo(r * 0.94, -r * 0.5); ctx.ellipse(r * 0.32, -r * 0.5, r * 0.62, r * 0.46, 0, 0, Math.PI * 2);
+  };
+  parts(); ctx.strokeStyle = ink; ctx.lineWidth = OL * 2; ctx.stroke();
+  parts(); ctx.fillStyle = LOOK.skin; ctx.fill('nonzero');
+
+  // Soft shadow on the back of the head and under the jaw.
+  ctx.save();
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.clip();
+  ctx.fillStyle = shadeSkin; ctx.fillRect(-r * 1.1, -r * 1.1, r * 2.2, r * 2.2);
+  ctx.fillStyle = LOOK.skin; ctx.beginPath(); ctx.arc(r * 0.2, r * 0.16, r * 0.98, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  drawHair(ctx, r, ink, LOOK, style);
+
+  // Ear
+  ctx.fillStyle = LOOK.skin; ctx.strokeStyle = ink; ctx.lineWidth = OL * 0.65;
+  ctx.beginPath(); ctx.ellipse(-r * 0.3, -r * 0.1, r * 0.15, r * 0.21, 0.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = mix(LOOK.skin, INK, 0.45); ctx.lineWidth = 0.012;
+  ctx.beginPath(); ctx.arc(-r * 0.31, -r * 0.1, r * 0.08, -1.3, 1.5); ctx.stroke();
+
+  // Cheek
+  ctx.fillStyle = 'rgba(232,108,96,0.28)';
+  ctx.beginPath(); ctx.arc(r * 0.34, -r * 0.24, r * 0.17, 0, Math.PI * 2); ctx.fill();
+
+  // Brow
+  const brow = style === 'bald' ? mix(LOOK.hair, INK, 0.25) : mix(LOOK.hair, INK, 0.35);
+  ctx.strokeStyle = brow; ctx.lineWidth = 0.028; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(r * 0.36, r * 0.42); ctx.quadraticCurveTo(r * 0.54, r * 0.52, r * 0.74, r * 0.44); ctx.stroke();
+
+}
