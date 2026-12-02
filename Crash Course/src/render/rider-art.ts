@@ -258,3 +258,61 @@ function hairPath(ctx: CanvasRenderingContext2D, r: number, style: NonNullable<R
   ctx.closePath();
 }
 
+function drawHair(ctx: CanvasRenderingContext2D, r: number, ink: string, LOOK: RiderLook, style: NonNullable<RiderLook['hairStyle']>): void {
+  const hair = LOOK.hair;
+  hairPath(ctx, r, style);
+  ctx.fillStyle = hair; ctx.fill();
+  // Shadow along the underside, shine on top.
+  ctx.save();
+  hairPath(ctx, r, style); ctx.clip();
+  ctx.fillStyle = mix(hair, INK, 0.3);
+  ctx.beginPath(); ctx.arc(r * 0.25, r * 1.05, r * 1.1, 0, Math.PI * 2); ctx.rect(-r * 2, -r * 2, r * 4, r * 4); ctx.fill('evenodd');
+  ctx.strokeStyle = mix(hair, '#ffffff', 0.35); ctx.lineWidth = r * 0.1;
+  ctx.beginPath(); ctx.arc(-r * 0.1, r * 0.2, r * 0.72, 1.2, 1.9); ctx.stroke();
+  ctx.restore();
+  hairPath(ctx, r, style);
+  ctx.strokeStyle = ink; ctx.lineWidth = OL; ctx.stroke();
+
+  if (style === 'bald') {
+    ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = r * 0.12;
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.72, Math.PI * 0.3, Math.PI * 0.55); ctx.stroke();
+  }
+  if (LOOK.headband) {
+    ctx.save();
+    ctx.beginPath(); ctx.arc(0, 0, r * 1.06, 0, Math.PI * 2); ctx.clip();
+    const band = () => { ctx.beginPath(); ctx.moveTo(-r * 1.1, r * 0.36); ctx.quadraticCurveTo(0, r * 0.7, r * 1.1, r * 0.5); };
+    band(); ctx.strokeStyle = ink; ctx.lineWidth = r * 0.3 + OL; ctx.stroke();
+    band(); ctx.strokeStyle = LOOK.headband; ctx.lineWidth = r * 0.3; ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawPonytail(ctx: CanvasRenderingContext2D, r: number, ink: string, hair: string): void {
+  // Tied high at the back, hanging down behind the neck.
+  ctx.save();
+  ctx.translate(-r * 0.92, r * 0.42);
+  ctx.fillStyle = hair; ctx.strokeStyle = ink; ctx.lineWidth = OL;
+  ctx.beginPath();
+  ctx.moveTo(r * 0.05, r * 0.08);
+  ctx.quadraticCurveTo(-r * 0.4, r * 0.05, -r * 0.34, -r * 0.6);
+  ctx.quadraticCurveTo(-r * 0.3, -r * 0.82, -r * 0.18, -r * 0.9);
+  ctx.quadraticCurveTo(-r * 0.12, -r * 0.4, r * 0.1, -r * 0.14);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = mix(hair, '#ffffff', 0.25);
+  ctx.beginPath(); ctx.ellipse(-r * 0.02, -r * 0.02, r * 0.13, r * 0.07, -0.4, 0, Math.PI * 2); ctx.fill(); // hair tie
+  ctx.restore();
+}
+
+export function drawDizzy(ctx: CanvasRenderingContext2D, rider: Rider): void {
+  const p = rider.head.getPosition();
+  const t = performance.now() / 300;
+  ctx.fillStyle = '#ffd23f';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.02;
+  for (let i = 0; i < 3; i++) {
+    const a = t + (i * Math.PI * 2) / 3;
+    starPath(ctx, p.x + Math.cos(a) * 0.28, p.y + 0.32 + Math.sin(a) * 0.08, 0.08, t);
+    ctx.fill();
+    ctx.stroke();
+  }
+}
