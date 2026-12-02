@@ -187,4 +187,74 @@ export function drawHead(ctx: CanvasRenderingContext2D, r: number, ko: boolean, 
   ctx.strokeStyle = brow; ctx.lineWidth = 0.028; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(r * 0.36, r * 0.42); ctx.quadraticCurveTo(r * 0.54, r * 0.52, r * 0.74, r * 0.44); ctx.stroke();
 
+  // Eye
+  const ex = r * 0.53, ey = r * 0.13;
+  if (ko) {
+    ctx.strokeStyle = INK; ctx.lineWidth = 0.024;
+    const k = r * 0.15;
+    ctx.beginPath();
+    ctx.moveTo(ex - k, ey - k); ctx.lineTo(ex + k, ey + k);
+    ctx.moveTo(ex - k, ey + k); ctx.lineTo(ex + k, ey - k);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = INK; ctx.lineWidth = OL * 0.5;
+    ctx.beginPath(); ctx.ellipse(ex, ey, r * 0.15, r * 0.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = INK;
+    ctx.beginPath(); ctx.ellipse(ex + r * 0.05, ey - r * 0.01, r * 0.085, r * 0.125, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(ex + r * 0.08, ey + r * 0.05, r * 0.035, 0, Math.PI * 2); ctx.fill();
+  }
+
+  if (LOOK.glasses) {
+    ctx.fillStyle = 'rgba(235,245,255,0.35)'; ctx.strokeStyle = INK; ctx.lineWidth = 0.016;
+    ctx.beginPath(); ctx.arc(ex + r * 0.04, ey, r * 0.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 0.012;
+    ctx.beginPath(); ctx.arc(ex + r * 0.04, ey, r * 0.21, 1.9, 2.6); ctx.stroke();
+    ctx.strokeStyle = INK; ctx.lineWidth = 0.02;
+    ctx.beginPath(); ctx.moveTo(ex - r * 0.26, ey + r * 0.04); ctx.lineTo(-r * 0.22, ey + r * 0.02); ctx.stroke();
+  }
+
+  // Mouth
+  ctx.strokeStyle = INK; ctx.lineWidth = 0.022;
+  if (ko) {
+    ctx.fillStyle = '#7a2b2b';
+    ctx.beginPath(); ctx.ellipse(r * 0.7, -r * 0.48, r * 0.12, r * 0.1, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  } else {
+    ctx.beginPath(); ctx.moveTo(r * 0.5, -r * 0.42); ctx.quadraticCurveTo(r * 0.7, -r * 0.6, r * 0.9, -r * 0.4); ctx.stroke();
+  }
+
+  if (LOOK.moustache) {
+    // Bushy, drooping either side of the nose.
+    ctx.fillStyle = LOOK.moustache; ctx.strokeStyle = INK; ctx.lineWidth = 0.014;
+    ctx.beginPath();
+    ctx.moveTo(r * 0.44, -r * 0.4);
+    ctx.quadraticCurveTo(r * 0.5, -r * 0.12, r * 0.8, -r * 0.14);
+    ctx.quadraticCurveTo(r * 1.08, -r * 0.12, r * 1.12, -r * 0.42);
+    ctx.quadraticCurveTo(r * 0.98, -r * 0.34, r * 0.86, -r * 0.42);
+    ctx.quadraticCurveTo(r * 0.74, -r * 0.3, r * 0.62, -r * 0.44);
+    ctx.quadraticCurveTo(r * 0.54, -r * 0.34, r * 0.44, -r * 0.4);
+    ctx.fill(); ctx.stroke();
+  }
 }
+
+function hairPath(ctx: CanvasRenderingContext2D, r: number, style: NonNullable<RiderLook['hairStyle']>): void {
+  const P = (x: number, y: number): [number, number] => [x * r, y * r];
+  const m = (x: number, y: number) => ctx.moveTo(...P(x, y));
+  const l = (x: number, y: number) => ctx.lineTo(...P(x, y));
+  const q = (cx: number, cy: number, x: number, y: number) => ctx.quadraticCurveTo(...P(cx, cy), ...P(x, y));
+  ctx.beginPath();
+  if (style === 'bald') {
+    // A fringe around the back and sides.
+    m(-0.5, 0.42); q(-1.02, 0.45, -1.04, -0.02); l(-0.9, -0.4); l(-0.6, -0.34); q(-0.4, 0.05, -0.5, 0.42);
+  } else if (style === 'neat') {
+    // Combed with a side parting, flatter on top.
+    m(0.72, 0.5); q(0.62, 1.02, -0.05, 1.07); q(-0.92, 1.04, -1.04, 0.25); l(-0.94, -0.24); l(-0.56, -0.2);
+    q(-0.4, 0.34, 0.02, 0.5); q(0.45, 0.6, 0.72, 0.5);
+  } else {
+    // Short and a bit tousled, with a fringe.
+    m(0.66, 0.56); q(0.6, 1.12, -0.08, 1.1); q(-0.98, 1.02, -1.06, 0.2); l(-0.95, -0.32); l(-0.58, -0.26);
+    q(-0.44, 0.3, -0.06, 0.48); q(0.22, 0.66, 0.36, 0.5); q(0.5, 0.66, 0.66, 0.56);
+  }
+  ctx.closePath();
+}
+
