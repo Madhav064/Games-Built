@@ -78,3 +78,42 @@ function drawTorso(ctx: CanvasRenderingContext2D, a: number, b: number, r: numbe
   outlineCapsule(ctx, a, b, r, ink);
 }
 
+function drawUpperArm(ctx: CanvasRenderingContext2D, a: number, b: number, L: number, r: number, angle: number, ink: string, skin: string, shirt: string): void {
+  capsule(ctx, a, b, r, skin, ink);
+  // Short sleeve with a cuff
+  const cuff = a + L * 0.55;
+  ctx.save();
+  capsulePath(ctx, a, b, r); ctx.clip();
+  ctx.fillStyle = shirt; ctx.fillRect(a - r, -r, cuff - a + r, r * 2);
+  ctx.fillStyle = mix(shirt, INK, 0.2); ctx.fillRect(cuff - 0.025, -r, 0.025, r * 2);
+  ctx.restore();
+  shadeCapsule(ctx, a, b, r, angle);
+  ctx.strokeStyle = ink; ctx.lineWidth = OL * 0.6;
+  ctx.beginPath(); ctx.moveTo(cuff, -r); ctx.lineTo(cuff, r); ctx.stroke();
+  outlineCapsule(ctx, a, b, r, ink);
+}
+
+function drawLowerArm(ctx: CanvasRenderingContext2D, a: number, b: number, r: number, angle: number, ink: string, skin: string): void {
+  capsule(ctx, a, b, r, skin, ink);
+  shadeCapsule(ctx, a, b, r, angle);
+  outlineCapsule(ctx, a, b, r, ink);
+  // Mitten hand with a thumb
+  const hr = r * 1.4;
+  ctx.fillStyle = skin; ctx.strokeStyle = ink; ctx.lineWidth = OL;
+  ctx.beginPath(); ctx.ellipse(b + 0.01, -r * 0.55, hr * 0.42, hr * 0.62, 0.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); // thumb
+  ctx.beginPath(); ctx.arc(b + 0.015, 0, hr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = mix(skin, INK, 0.35); ctx.lineWidth = 0.012;
+  ctx.beginPath(); ctx.arc(b + 0.015, 0, hr * 0.55, -0.6, 0.6); ctx.stroke(); // knuckle crease
+}
+
+function drawShin(ctx: CanvasRenderingContext2D, a: number, b: number, r: number, angle: number, ink: string, pants: string, back: boolean, LOOK: RiderLook): void {
+  capsule(ctx, a, b - 0.03, r, pants, ink);
+  ctx.save();
+  capsulePath(ctx, a, b - 0.03, r); ctx.clip();
+  ctx.fillStyle = mix(pants, INK, 0.22); ctx.fillRect(b - 0.11, -r, 0.03, r * 2); // turn-up
+  ctx.restore();
+  shadeCapsule(ctx, a, b - 0.03, r, angle);
+  outlineCapsule(ctx, a, b - 0.03, r, ink);
+  drawShoe(ctx, b, ink, back ? mix(LOOK.shoe, INK, 0.18) : LOOK.shoe, LOOK.sole);
+}
+
