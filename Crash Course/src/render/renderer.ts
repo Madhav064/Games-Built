@@ -58,4 +58,59 @@ export class Renderer {
     return Math.min(this.h / 8.5, this.w / minWidth) * ZOOM;
   }
 
+  draw(run: Run, cam: Camera, fx: Fx, view: View): void {
+    const { ctx } = this;
+    const { level, rider, world } = run;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    drawBackground(ctx, this.w, this.h, cam, level.def.theme, performance.now() / 1000);
+
+    const setWorld = () => this.worldTransform(cam, view.shake);
+    setWorld();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    drawGround(ctx, level, cam, this.w);
+    drawFinish(ctx, level);
+    for (const r of level.ropes) drawChain(ctx, r.anchor, r.ball.getPosition());
+
+    const bodies: Body[] = [];
+    for (let b = world.getBodyList(); b; b = b.getNext()) {
+      const t = b.getUserData() as Tag | null;
+      if (t && t.kind !== 'ground') bodies.push(b);
+    }
+    bodies.sort((a, b) => (a.getUserData() as Tag).z - (b.getUserData() as Tag).z);
+    for (const b of bodies) this.body(b, run, view.time);
+
+    fx.draw(ctx);
+    if (rider.knockedOut) drawDizzy(ctx, rider);
+    if (view.xray) drawXray(ctx, bodies, rider, view.xray, { w: this.w, h: this.h, dpr: this.dpr }, setWorld);
+  }
+
+  private worldTransform(cam: Camera, shake: V): void {
+    const s = cam.scale;
+    const ox = (this.w / 2 - (cam.x + shake.x) * s) * this.dpr;
+    const oy = (this.h / 2 + (cam.y + shake.y) * s) * this.dpr;
+    this.ctx.setTransform(s * this.dpr, 0, 0, -s * this.dpr, ox, oy);
+  }
+
+  private body(b: Body, run: Run, time: number): void {
+    const { ctx } = this;
+    const t = b.getUserData() as Tag;
+    const p = b.getPosition();
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(b.getAngle());
+    switch (t.kind) {
+      case 'rider': drawRiderPart(ctx, t.part ?? '', run.rider, time); break;
+      case 'chassis': run.vehicle.def.draw(ctx, run.vehicle.wheels.map((w) => b.getLocalPoint(w.getPosition()))); break;
+      case 'wheel': drawVehicleWheel(ctx, (b.getFixtureList()!.getShape() as CircleShape).getRadius(), b.getAngle(), run.vehicle.def.wheelStyle); break;
+      case 'crate': drawCrate(ctx, b); break;
+      case 'static': drawStatic(ctx, b, t.part); break;
+      case 'bouncer': drawBouncer(ctx, b); break;
+      case 'ball': drawBall(ctx, b); break;
+      case 'plank': drawPlank(ctx, b); break;
+      default: drawFixtures(ctx, b, t.color);
+    }
+    ctx.restore();
+  }
 }
