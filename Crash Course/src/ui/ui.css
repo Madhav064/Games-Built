@@ -39,3 +39,52 @@ input { font: inherit; }
 #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 .ico { display: block; flex: none; }
 
+/* ---------- layers ---------- */
+#hud, #screen, #modal, #touch { position: fixed; inset: 0; pointer-events: none; }
+#screen > *, #modal > *, #hud > *, #touch > * { pointer-events: auto; }
+#modal { display: none; align-items: center; justify-content: center; background: rgba(38, 32, 28, 0.32); pointer-events: auto; padding: 16px; }
+#modal.show { display: flex; }
+
+/* ---------- buttons ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 46px; padding: 0 18px;
+  background: var(--paper); border: var(--line); border-radius: 12px;
+  font-size: 17px; font-weight: 550; letter-spacing: 0.01em;
+  cursor: pointer; box-shadow: var(--lift);
+  transition: transform 0.08s, background 0.12s, box-shadow 0.08s;
+}
+.btn:hover { background: #fffaf2; }
+.btn:active { transform: translateY(2px); box-shadow: none; }
+.btn.primary { background: var(--accent); color: #fff; }
+.btn.primary:hover { background: #ec6b3a; }
+.btn.big { min-height: 58px; font-size: 21px; padding: 0 26px; border-radius: 14px; }
+.btn.block { width: 100%; }
+.btn:disabled, .btn[aria-disabled='true'] { opacity: 0.45; cursor: default; transform: none; box-shadow: none; }
+.shake { animation: shake 0.36s ease; }
+@keyframes shake { 20% { translate: -5px 0; } 40% { translate: 5px 0; } 60% { translate: -3px 0; } 80% { translate: 2px 0; } }
+@media (prefers-reduced-motion: reduce) { .shake { animation: none; } }
+.btn.quiet { background: transparent; border-color: transparent; box-shadow: none; }
+.btn.quiet:hover { background: rgba(38, 32, 28, 0.06); }
+.btn.danger { color: var(--red); }
+.icon-btn {
+  width: 44px; height: 44px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--paper); border: var(--line); cursor: pointer; box-shadow: var(--lift);
+  transition: transform 0.08s;
+}
+.icon-btn:active { transform: translateY(2px); box-shadow: none; }
+:focus { outline: none; }
+:focus-visible { outline: 3px solid rgba(228, 96, 47, 0.55); outline-offset: 2px; }
+
+/* ---------- pills, tags ---------- */
+.pill {
+  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 8px;
+  background: var(--paper); border: var(--line); border-radius: 999px;
+  font-weight: 600; font-size: 16px; font-variant-numeric: tabular-nums; box-shadow: var(--lift);
+}
+.tag {
+  display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  background: var(--paper-2); color: var(--ink-2); letter-spacing: 0.04em; text-transform: uppercase;
+}
+
