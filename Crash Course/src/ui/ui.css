@@ -260,3 +260,43 @@ input { font: inherit; }
 .earn-break { font-size: 13px; color: var(--ink-2); text-align: right; line-height: 1.35; }
 .center { text-align: center; }
 
+/* ---------- HUD ---------- */
+#hud { display: none; }
+#hud.show { display: block; }
+.hud-left { display: flex; gap: 8px; position: absolute; top: calc(14px + var(--safe-t)); left: calc(16px + var(--safe-l)); }
+.hud-right { position: absolute; top: calc(14px + var(--safe-t)); right: calc(16px + var(--safe-r)); }
+.hud-mid { position: absolute; top: calc(14px + var(--safe-t)); left: 50%; transform: translateX(-50%); width: min(360px, 48vw); text-align: center; pointer-events: none; }
+.hud-track { position: relative; height: 8px; background: rgba(248, 243, 234, 0.85); border: var(--line); border-radius: 999px; margin-top: 4px; }
+.hud-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 999px; width: 0; }
+.hud-flag { position: absolute; right: -4px; top: -16px; color: var(--ink); }
+.hud-time { display: inline-block; margin-top: 8px; padding: 2px 10px; border-radius: 999px; background: rgba(248, 243, 234, 0.85); font-weight: 600; font-size: 16px; font-variant-numeric: tabular-nums; }
+.hud-stage { font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink); text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6); }
+.bones-pill { padding: 0 12px 0 6px; }
+.skel line, .skel circle { stroke: var(--ink-3); transition: stroke 0.2s; }
+.skel .broken { stroke: var(--red); }
+.skel circle.broken { fill: var(--red); }
+.bones-pill.bump { animation: bump 0.35s ease-out; }
+@keyframes bump { 40% { transform: scale(1.15); } }
+
+/* ---------- touch controls ---------- */
+#touch { display: none; }
+#touch.show { display: block; }
+.tbtn {
+  position: absolute; bottom: calc(18px + var(--safe-b)); width: 72px; height: 72px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(248, 243, 234, 0.72); border: var(--line); color: var(--ink);
+  transition: background 0.08s, transform 0.08s;
+}
+.tbtn.on { background: var(--accent); color: #fff; transform: scale(0.95); }
+
+@media (max-width: 520px) {
+  .topbar h2 { font-size: 22px; }
+  .hud-mid { width: 44vw; }
+  .tbtn { width: 64px; height: 64px; }
+  .card { padding: 20px; }
+}
+@media (max-height: 460px) {
+  .menu-title { margin-bottom: 16px; font-size: 44px; }
+  .btn.big { min-height: 50px; }
+  .menu-link { height: 40px; }
+}
