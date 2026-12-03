@@ -111,4 +111,67 @@ export class App implements AppApi {
     router.show(mainMenu(this));
   }
 
+  goStages(): void { this.toMenuMode(); router.show(stageSelect(this)); }
+  goShop(tab?: ShopTab): void { this.toMenuMode(); router.show(shop(this, tab)); }
+  goLeaderboard(levelIndex = this.levelIndex): void { this.toMenuMode(); router.show(leaderboardScreen(this, levelIndex)); }
+
+  goSettings(onClose?: () => void): void {
+    const fromPause = this.mode === 'paused';
+    const close = onClose ?? (fromPause
+      ? () => { router.show(null); router.modal(pauseMenu(this)); }
+      : () => this.goMenu());
+    if (!fromPause) this.toMenuMode();
+    router.modal(null);
+    router.show(settingsScreen(this, close));
+  }
+
+  applySettings(): void {
+    const s = profile.settings;
+    this.renderer.setQuality(s.quality);
+    this.touch.setMode(s.touch);
+    this.rig.shakeEnabled = s.shake;
+    this.xray.reduceFlashes = s.reduceFlashes;
+    audio.setLevels(s.sfxVolume, s.musicVolume, s.muted);
+    document.querySelectorAll<HTMLElement>('[data-mute]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(s.muted));
+      b.setAttribute('aria-label', s.muted ? 'Unmute' : 'Mute');
+      b.innerHTML = icon(s.muted ? 'mute' : 'sound', 20);
+    });
+    document.querySelectorAll<HTMLElement>('[data-toggle="muted"]').forEach((b) => b.setAttribute('aria-checked', String(s.muted)));
+  }
+
+  private toggleMute(): void {
+    profile.settings.muted = !profile.settings.muted;
+    save();
+    this.applySettings();
+    if (!profile.settings.muted) audio.ui('toggle');
+  }
+
+  /** One delegated listener gives every button its click sound (data-sfx="none" opts out). */
+  private uiSounds(): void {
+    document.addEventListener('click', (e) => {
+      const el = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
+      if (!el) return;
+      if (el.matches('[data-mute]')) { this.toggleMute(); return; }
+      if (el.dataset.sfx === 'none' || el.disabled) return;
+      const id: UiSound = el.matches('[data-back]') ? 'back'
+        : el.matches('.switch') ? 'toggle'
+        : el.matches('.seg button, [data-tab], [data-board], [data-prev], [data-next]') ? 'tick'
+        : 'click';
+      audio.ui(id);
+    }, true);
+  }
+
+  // ---------------- internals ----------------
+
+  private pause(): void {
+    if (this.mode !== 'playing') return;
+    this.mode = 'paused';
+    audio.setMood('pause');
+    audio.ui('pauseIn');
+    this.touch.setVisible(false);
+    clearInput();
+    router.modal(pauseMenu(this));
+  }
+
 }
