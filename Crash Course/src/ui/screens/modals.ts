@@ -70,4 +70,42 @@ export function resultsCard(app: AppApi, r: RunResult, reason: string): Screen {
   // Star dings land as each star pops in.
   if (r.won) audio.stars(r.stars, [0, 1, 2].map((k) => 0.15 + k * 0.14 + 0.08));
 
+  // Count the coins up, ticking as it goes.
+  const counter = $(el, '[data-count]');
+  const t0 = performance.now();
+  let shown = 0;
+  const tickCount = () => {
+    const k = Math.min(1, (performance.now() - t0 - 300) / 600);
+    const n = Math.round(Math.max(0, k) * r.coins.total);
+    if (n !== shown) { shown = n; counter.textContent = String(n); audio.countTick(); }
+    if (k < 1) requestAnimationFrame(tickCount);
+    else if (r.coins.total > 0) audio.ui('coin');
+  };
+  requestAnimationFrame(tickCount);
+
+  const next = el.querySelector<HTMLElement>('[data-next]');
+  if (next) onTap(next, () => app.play(i + 1));
+  onTap($(el, '[data-retry]'), () => app.retry());
+  onTap($(el, '[data-stages]'), () => app.goStages());
+  onTap($(el, '[data-menu]'), () => app.goMenu());
+  const primary = () => (r.won && hasNext ? app.play(i + 1) : app.retry());
+  return { el, primary, back: () => { app.goMenu(); return true; } };
+}
+
+export function confirmDialog(o: {
+  title: string; body: string; confirm: string; danger?: boolean;
+  onConfirm(): void; onCancel(): void;
+}): Screen {
+  const el = html(`
+    <div class="card">
+      <h2>${esc(o.title)}</h2>
+      <p class="sub">${esc(o.body)}</p>
+      <div class="actions-row" style="margin-top:22px">
+        <button class="btn" data-cancel data-autofocus>Cancel</button>
+        <button class="btn ${o.danger ? 'danger' : 'primary'}" data-ok>${esc(o.confirm)}</button>
+      </div>
+    </div>`);
+  onTap($(el, '[data-cancel]'), o.onCancel);
+  onTap($(el, '[data-ok]'), o.onConfirm);
+  return { el, back: () => { o.onCancel(); return true; } };
 }
