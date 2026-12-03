@@ -174,4 +174,54 @@ export class App implements AppApi {
     router.modal(pauseMenu(this));
   }
 
+  private toMenuMode(): void {
+    router.modal(null);
+    this.hud.hide();
+    this.touch.setVisible(false);
+    if (this.mode !== 'menu' || !this.demo) {
+      this.mode = 'menu';
+      this.newRun(0, true);
+    }
+    audio.endRide();
+    audio.music('lobby');
+    audio.setMood('normal');
+  }
+
+  private newRun(i: number, demo: boolean): void {
+    this.demo = demo;
+    this.fx.clear();
+    this.xray.reset();
+    this.endedFor = 0;
+    this.acc = 0;
+    this.run = new Run(
+      { level: LEVELS[i], rider: getRider(profile.rider), vehicle: getVehicle(profile.vehicle), upgrades: profile.upgrades },
+      this.fx,
+      {
+        onFracture: (parts) => {
+          this.rig.kick(0.18);
+          if (!this.demo) { this.xray.trigger(parts); audio.fracture(parts); }
+        },
+        onBigHit: (s) => this.rig.kick(s),
+        // The menu's demo ride stays silent.
+        onImpact: (kind, s) => { if (!this.demo) audio.impact(kind, s); },
+        onPop: () => { if (!this.demo) audio.pop(); },
+        onKnockout: () => { if (!this.demo) audio.knockout(); },
+        onEject: () => { if (!this.demo) audio.eject(); },
+        onPad: () => { if (!this.demo) audio.pad(); },
+        onFinish: () => { if (!this.demo) audio.finish(); },
+      },
+    );
+    this.updateBias();
+    this.rig.snapTo(this.run, this.renderer.scaleFor());
+  }
+
+  private updateBias(): void {
+    const s = this.renderer.scaleFor();
+    const { w, h } = this.renderer;
+    const menu = this.mode === 'menu';
+    const narrow = w <= 640;
+    this.rig.bias.x = menu && !narrow ? -(w * 0.2) / s : 0;
+    this.rig.bias.y = menu && narrow ? (h * 0.22) / s : 0;
+  }
+
 }
