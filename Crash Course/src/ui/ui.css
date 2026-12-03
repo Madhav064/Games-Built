@@ -167,3 +167,47 @@ input { font: inherit; }
 }
 .seg button.on { background: var(--paper); color: var(--ink); box-shadow: 0 0 0 1.5px var(--ink); }
 
+/* ---------- shop ---------- */
+.shop-tabs { margin-bottom: 16px; }
+.list { display: flex; flex-direction: column; background: var(--paper); border: var(--line); border-radius: var(--radius); overflow: hidden; }
+.row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; }
+.row + .row { border-top: 1px solid var(--paper-3); }
+.row-icon { width: 44px; height: 44px; border-radius: 12px; background: var(--paper-2); display: flex; align-items: center; justify-content: center; flex: none; }
+.row-main { flex: 1; min-width: 0; }
+.row-title { font-size: 18px; font-weight: 600; }
+.row-sub { font-size: 14px; color: var(--ink-2); margin-top: 2px; }
+.pips { display: flex; gap: 4px; margin-top: 8px; }
+.pips i { width: 22px; height: 6px; border-radius: 3px; background: var(--paper-3); }
+.pips i.on { background: var(--accent); }
+.item-stats { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; margin: 10px 0 12px; }
+.item-stats span { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
+.item-stats .pips { margin-top: 0; gap: 3px; }
+.item-stats .pips i { width: 14px; height: 5px; }
+.price { gap: 6px; min-width: 92px; }
+.price .ico { width: 18px; height: 18px; }
+.items { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+.item { background: var(--paper); border: var(--line); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; }
+.item canvas { display: block; width: 100%; height: 120px; background: var(--paper-2); border-bottom: var(--line); }
+.item-body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.item-body .btn { margin-top: auto; }
+.item-body .row-sub { margin-bottom: 10px; }
+.item.soon { border-style: dashed; border-color: var(--ink-3); background: transparent; align-items: center; justify-content: center; min-height: 220px; color: var(--ink-3); gap: 8px; font-weight: 550; }
+
+/* ---------- leaderboard ---------- */
+.lb-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.stepper { display: flex; align-items: center; gap: 10px; }
+.stepper-label { min-width: 150px; text-align: center; font-size: 18px; font-weight: 600; }
+.stepper-label small { display: block; font-size: 12px; color: var(--ink-3); font-weight: 600; letter-spacing: 0.08em; }
+.lb-row { display: flex; align-items: center; gap: 14px; padding: 11px 16px; font-size: 17px; }
+.lb-row + .lb-row { border-top: 1px solid var(--paper-3); }
+.lb-rank { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 650; background: var(--paper-2); color: var(--ink-2); flex: none; }
+.lb-rank.r1 { background: var(--gold); color: var(--ink); }
+.lb-rank.r2 { background: #d7d3cc; color: var(--ink); }
+.lb-rank.r3 { background: #e2b08a; color: var(--ink); }
+.lb-name { flex: 1; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-val { font-weight: 600; font-variant-numeric: tabular-nums; }
+.lb-row.me { background: var(--accent-tint); }
+.lb-row.me .lb-name::after { content: 'you'; margin-left: 8px; font-size: 12px; font-weight: 600; color: var(--accent-2); letter-spacing: 0.06em; text-transform: uppercase; }
+.note { margin-top: 12px; font-size: 14px; color: var(--ink-2); display: flex; align-items: center; gap: 8px; }
+.empty { padding: 28px 16px; text-align: center; color: var(--ink-2); }
+
