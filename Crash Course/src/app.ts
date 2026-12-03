@@ -52,4 +52,63 @@ export class App implements AppApi {
   /** Controls used on the last physics step (for the engine sound). */
   private lastControls: Controls = IDLE;
 
+  start(): void {
+    audio.init();
+    initInput((code) => this.onKey(code));
+    this.applySettings();
+    this.uiSounds();
+    const params = new URLSearchParams(location.search);
+    if (params.has('level')) this.play(Math.max(0, Math.min(LEVELS.length - 1, Number(params.get('level')) - 1)));
+    else this.goMenu();
+    requestAnimationFrame((t) => this.frame(t));
+    if (import.meta.env.DEV) this.devTools();
+  }
+
+  // ---------------- AppApi ----------------
+
+  play(i: number): void {
+    this.frozen = false;
+    this.levelIndex = i;
+    this.newRun(i, false);
+    this.mode = 'playing';
+    const v = getVehicle(profile.vehicle);
+    audio.music(LEVELS[i].music);
+    audio.setMood('normal');
+    audio.startRide(v.sound.engine, v.sound.body);
+    router.modal(null);
+    router.show(null);
+    this.hud.show(i + 1, LEVELS[i].name);
+    this.touch.setVisible(true);
+    clearInput();
+  }
+
+  retry(): void { this.play(this.levelIndex); }
+
+  resume(): void {
+    if (this.mode !== 'paused') return;
+    this.mode = 'playing';
+    audio.setMood('normal');
+    audio.ui('pauseOut');
+    router.modal(null);
+    router.show(null);
+    this.touch.setVisible(true);
+    this.last = performance.now();
+  }
+
+  nextLevelIndex(): number {
+    for (let i = 0; i < LEVELS.length; i++) if (this.isUnlocked(i) && levelRecord(LEVELS[i].id).stars === 0) return i;
+    return Math.min(this.levelIndex, LEVELS.length - 1);
+  }
+
+  isUnlocked(i: number): boolean {
+    return i === 0 || levelRecord(LEVELS[i - 1].id).stars > 0;
+  }
+
+  currentLevelIndex(): number { return this.levelIndex; }
+
+  goMenu(): void {
+    this.toMenuMode();
+    router.show(mainMenu(this));
+  }
+
 }
