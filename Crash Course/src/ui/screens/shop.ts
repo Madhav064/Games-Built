@@ -83,3 +83,63 @@ function upgradeRow(u: UpgradeDef, changed: () => void): HTMLElement {
   return row;
 }
 
+function itemsGrid(tab: 'riders' | 'vehicles', changed: () => void): HTMLElement {
+  const grid = html(`<div class="items"></div>`);
+  const isRider = tab === 'riders';
+  const defs = isRider ? RIDERS : VEHICLES;
+  for (const d of defs) {
+    const owned = (isRider ? profile.ownedRiders : profile.ownedVehicles).includes(d.id);
+    const equipped = (isRider ? profile.rider : profile.vehicle) === d.id;
+    const afford = profile.coins >= d.price;
+    const label = equipped ? `${icon('check', 18)} Equipped` : owned ? 'Equip' : `${icon('coin', 18)}${d.price}`;
+    const card = html(`
+      <div class="item">
+        <canvas></canvas>
+        <div class="item-body">
+          <div class="row-title">${esc(d.name)}</div>
+          <div class="row-sub">${esc(d.blurb)}</div>
+          ${statsHtml(isRider ? riderRatings(d as (typeof RIDERS)[number]) : vehicleRatings(d as (typeof VEHICLES)[number]))}
+          <button class="btn block ${!owned && afford ? 'primary' : ''}" data-sfx="none" ${equipped ? 'disabled' : !owned && !afford ? 'aria-disabled="true"' : ''}>${label}</button>
+        </div>
+      </div>`);
+    onTap($(card, 'button'), (e) => {
+      if (equipped) return;
+      if (!owned) {
+        if (profile.coins < d.price) { denied(e.currentTarget as HTMLElement); return; }
+        audio.ui('buy');
+        profile.coins -= d.price;
+        (isRider ? profile.ownedRiders : profile.ownedVehicles).push(d.id);
+      }
+      else audio.ui('equip');
+      if (isRider) profile.rider = d.id; else profile.vehicle = d.id;
+      save();
+      changed();
+    });
+    grid.appendChild(card);
+    const canvas = $(card, 'canvas') as HTMLCanvasElement;
+    requestAnimationFrame(() => {
+      if (isRider) drawRiderThumb(canvas, (d as (typeof RIDERS)[number]).look);
+      else drawVehicleThumb(canvas, d as (typeof VEHICLES)[number]);
+    });
+  }
+  const soon = isRider ? RIDER_SLOTS_SOON : VEHICLE_SLOTS_SOON;
+  for (let i = 0; i < soon; i++) {
+    grid.appendChild(html(`<div class="item soon">${icon('lock', 22)}<span>Coming soon</span></div>`));
+  }
+  return grid;
+}
+
+function statsHtml(ratings: Rating[]): string {
+  return `<div class="item-stats">${ratings.map((r) => `
+    <span>${esc(r.label)}</span>
+    <div class="pips" aria-label="${esc(r.label)} ${r.value} of 5">${Array.from({ length: 5 }, (_, i) => `<i class="${i < r.value ? 'on' : ''}"></i>`).join('')}</div>`).join('')}
+  </div>`;
+}
+
+/** Not enough coins: buzz and shake the button. */
+function denied(btn: HTMLElement): void {
+  audio.ui('denied');
+  btn.classList.remove('shake');
+  void btn.offsetWidth;
+  btn.classList.add('shake');
+}
