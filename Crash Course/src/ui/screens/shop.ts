@@ -47,3 +47,39 @@ export function shop(app: AppApi, initial: ShopTab = 'upgrades'): Screen {
   return { el, back: () => { app.goMenu(); return true; } };
 }
 
+function upgradesList(changed: () => void): HTMLElement {
+  const list = html(`<div class="list"></div>`);
+  for (const u of UPGRADES) list.appendChild(upgradeRow(u, changed));
+  return list;
+}
+
+function upgradeRow(u: UpgradeDef, changed: () => void): HTMLElement {
+  const lvl = upgradeLevel(profile.upgrades, u.id);
+  const max = u.prices.length;
+  const price = u.prices[lvl];
+  const maxed = lvl >= max;
+  const afford = !maxed && profile.coins >= price;
+  const row = html(`
+    <div class="row">
+      <div class="row-icon">${icon(UPGRADE_ICON[u.id] ?? 'gear', 24)}</div>
+      <div class="row-main">
+        <div class="row-title">${esc(u.name)}</div>
+        <div class="row-sub">${esc(u.desc)}</div>
+        <div class="pips" aria-label="Level ${lvl} of ${max}">${Array.from({ length: max }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('')}</div>
+      </div>
+      <button class="btn price ${afford ? 'primary' : ''}" data-sfx="none" ${maxed ? 'disabled' : afford ? '' : 'aria-disabled="true"'}>
+        ${maxed ? 'Max' : `${icon('coin', 18)}${price}`}
+      </button>
+    </div>`);
+  onTap($(row, 'button'), (e) => {
+    if (maxed) return;
+    if (profile.coins < price) { denied(e.currentTarget as HTMLElement); return; }
+    audio.ui('buy');
+    profile.coins -= price;
+    profile.upgrades[u.id] = lvl + 1;
+    save();
+    changed();
+  });
+  return row;
+}
+
