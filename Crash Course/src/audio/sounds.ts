@@ -148,4 +148,52 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
       return d.normalize(d.env(s, (t) => Math.sin(Math.PI * Math.min(1, t / len)) ** 2), 0.7);
     },
   },
+  // Vehicle body and obstacle materials.
+  metal: {
+    variants: 4,
+    gen: (d, r) => {
+      const out = metallic(d, r, 420 + r() * 260, 0.45, 0.16);
+      d.add(out, noiseBurst(d, r, 0.03, 'hp', 1800, 0.7, 0.004), 0.7);
+      d.add(out, thump(d, 140, 60, 0.12, 0.03), 0.6);
+      return d.normalize(out, 0.85);
+    },
+  },
+  metalHeavy: {
+    variants: 2,
+    gen: (d, r) => {
+      const out = metallic(d, r, 180 + r() * 50, 1.2, 0.45);
+      d.add(out, thump(d, 110, 40, 0.4, 0.12), 1.2);
+      d.add(out, noiseBurst(d, r, 0.06, 'bp', 1500, 0.8, 0.012), 0.6);
+      return d.normalize(d.drive(out, 1.6), 0.95);
+    },
+  },
+  plastic: {
+    variants: 3,
+    gen: (d, r) => {
+      const out = noiseBurst(d, r, 0.1, 'bp', 1100 + r() * 500, 2.2, 0.018);
+      d.add(out, d.env(d.osc(0.1, 310 + r() * 80, 'tri'), ad(0.001, 0.025)), 0.8);
+      d.add(out, thump(d, 160, 80, 0.1, 0.03), 0.5);
+      return d.normalize(out, 0.8);
+    },
+  },
+  wood: {
+    variants: 4,
+    gen: (d, r) => {
+      const len = 0.3;
+      const out = noiseBurst(d, r, len, 'bp', 650 + r() * 300, 3, 0.03);
+      d.add(out, d.env(d.osc(len, 210 + r() * 60, 'sine'), ad(0.001, 0.06)), 0.9);
+      d.add(out, d.env(d.osc(len, 470 + r() * 80, 'sine'), ad(0.001, 0.035)), 0.4);
+      d.add(out, d.env(d.osc(len, 1150 + r() * 200, 'sine'), ad(0.001, 0.018)), 0.25);
+      return d.normalize(d.drive(out, 1.5), 0.85);
+    },
+  },
+  // Suspension bottoming out on a landing.
+  land: {
+    variants: 3,
+    gen: (d, r) => {
+      const out = thump(d, 110, 42, 0.35, 0.1);
+      d.add(out, noiseBurst(d, r, 0.2, 'lp', 500, 0.7, 0.04), 0.8);
+      return d.normalize(d.drive(out, 2), 0.9);
+    },
+  },
 };
