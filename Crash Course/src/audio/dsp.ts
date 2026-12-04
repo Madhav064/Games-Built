@@ -101,4 +101,52 @@ export class Dsp {
     for (let i = 0; i < n; i++) a[o + i] += b[i] * gain;
     return a;
   }
+
+  /** Soft saturation for warmth and punch. */
+  drive(x: Signal, amount: number): Signal {
+    const k = Math.tanh(amount);
+    for (let i = 0; i < x.length; i++) x[i] = Math.tanh(x[i] * amount) / k;
+    return x;
+  }
+
+  /** Scales so the loudest sample hits `peak`. */
+  normalize(x: Signal, peak = 0.9): Signal {
+    let m = 0;
+    for (let i = 0; i < x.length; i++) m = Math.max(m, Math.abs(x[i]));
+    if (m > 0) for (let i = 0; i < x.length; i++) x[i] *= peak / m;
+    return x;
+  }
+
+  /** Short fades at both ends so nothing clicks. */
+  fadeEdges(x: Signal, inSec = 0.002, outSec = 0.01): Signal {
+    const a = this.len(inSec), b = this.len(outSec);
+    for (let i = 0; i < a && i < x.length; i++) x[i] *= i / a;
+    for (let i = 0; i < b && i < x.length; i++) x[x.length - 1 - i] *= i / b;
+    return x;
+  }
+
+  /** Crossfades the tail into the head so the buffer loops without a seam. */
+  loopable(x: Signal, fadeSec = 0.05): Signal {
+    const n = this.len(fadeSec);
+    const out = x.slice(0, x.length - n);
+    for (let i = 0; i < n; i++) {
+      const k = i / n;
+      out[i] = out[i] * k + x[x.length - n + i] * (1 - k);
+    }
+    return out;
+  }
 }
+
+/** Attack/decay envelope: linear rise over `a` seconds then exponential fall with time constant `d`. */
+export const ad = (a: number, d: number) => (t: number) => (t < a ? t / a : Math.exp(-(t - a) / d));
+
+/** Equal-tempered note frequency from a name like "A4", "C#5" or "Bb3". */
+export function noteHz(name: string): number {
+  const m = /^([A-G])([#b]?)(-?\d)$/.exec(name);
+  if (!m) throw new Error(`Bad note ${name}`);
+  const base = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 }[m[1] as 'C'];
+  const acc = m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0;
+  return 440 * Math.pow(2, (base + acc + (Number(m[3]) - 4) * 12) / 12);
+}
+
+export const midiHz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
