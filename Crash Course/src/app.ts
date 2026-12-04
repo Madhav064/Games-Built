@@ -224,4 +224,67 @@ export class App implements AppApi {
     this.rig.bias.y = menu && narrow ? (h * 0.22) / s : 0;
   }
 
+  private onKey(code: string): void {
+    if (code === 'KeyM') { this.toggleMute(); return; }
+    if (router.key(code)) return;
+    if (this.mode === 'playing') {
+      if (code === 'Escape' || code === 'KeyP') this.pause();
+      else if (code === 'KeyR') this.retry();
+    } else if (this.mode === 'results' && code === 'KeyR') {
+      this.retry();
+    }
+  }
+
+  private frame(now: number): void {
+    const dt = Math.min(0.1, (now - this.last) / 1000);
+    this.last = now;
+    const paused = this.mode === 'paused';
+    const xv = paused ? null : this.xray.update(dt);
+
+    if (!paused && !this.frozen) {
+      this.acc += dt * this.xray.timeScale;
+      let n = 0;
+      while (this.acc >= PHYSICS_STEP && n < 6) {
+        const c = this.demo ? autopilot(this.run) : this.mode === 'playing' ? readControls() : IDLE;
+        this.run.tick(PHYSICS_STEP, c);
+        this.lastControls = c;
+        this.acc -= PHYSICS_STEP;
+        n++;
+      }
+      if (n === 6) this.acc = 0;
+      this.fx.update(dt);
+      this.afterStep(dt);
+    }
+    if (!this.demo && this.mode !== 'menu' && !this.frozen) audio.ride(this.run, this.lastControls, dt, this.xray.timeScale, paused);
+    audio.setSlowmo(!paused && this.xray.timeScale < 1);
+
+    this.updateBias();
+    if (this.frozen) {
+      const p = this.focus === 'head' ? this.run.rider.head.getPosition() : this.run.vehicle.chassis.getPosition();
+      this.rig.cam.x = p.x; this.rig.cam.y = p.y + (this.focus === 'head' ? -0.15 : 0.35); this.rig.cam.scale = this.renderer.scaleFor();
+    } else this.rig.update(dt, this.run, this.renderer.scaleFor(), xv, this.xray.parts[0]);
+    this.renderer.draw(this.run, this.rig.cam, this.fx, { time: this.run.time, shake: this.rig.shake, xray: xv });
+    if (this.mode === 'playing' || this.mode === 'results' || paused) this.hud.update(this.run);
+    requestAnimationFrame((t) => this.frame(t));
+  }
+
+  /** Reacts to a run ending: results card for real runs, a fresh demo for the menu. */
+  private afterStep(dt: number): void {
+    if (this.run.state === 'playing') return;
+    this.endedFor += dt;
+    if (this.demo) {
+      if (this.endedFor > 1.5) this.newRun(0, true);
+      return;
+    }
+    if (this.mode === 'playing' && this.endedFor > (this.run.state === 'won' ? 0.7 : 0.25)) {
+      this.mode = 'results';
+      this.touch.setVisible(false);
+      const result = settleRun(this.run);
+      audio.setMood('results');
+      audio.endRide();
+      if (!result.won) audio.lose();
+      router.modal(resultsCard(this, result, this.run.wipeReason));
+    }
+  }
+
 }
