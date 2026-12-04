@@ -196,4 +196,33 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
       return d.normalize(d.drive(out, 2), 0.9);
     },
   },
+  // Shopping-cart wheel squeak.
+  squeak: {
+    variants: 3,
+    gen: (d, r) => {
+      const len = 0.12 + r() * 0.06;
+      const f0 = 1900 + r() * 700;
+      const s = d.osc(len, (t) => f0 * (1 + 0.06 * Math.sin(t * 2 * Math.PI * 38) + 0.1 * t / len), 'saw');
+      const out = d.filter(s, 'bp', f0 * 1.5, 4);
+      return d.normalize(d.env(out, (t) => Math.sin(Math.PI * t / len) ** 1.5), 0.5);
+    },
+  },
+  // Mobility scooter reversing beeper.
+  beep: {
+    gen: (d) => {
+      const out = d.filter(d.osc(0.2, 1250, 'square'), 'lp', 3000);
+      return d.normalize(d.fadeEdges(d.env(out, (t) => (t < 0.16 ? 1 : 0)), 0.004, 0.04), 0.4);
+    },
+  },
+  // Start whistle.
+  whistle: {
+    gen: (d, r) => {
+      const len = 0.42;
+      const out = d.osc(len, (t) => 2900 + 40 * Math.sin(t * 2 * Math.PI * 7), 'sine');
+      d.env(out, (t) => (0.75 + 0.25 * Math.sin(t * 2 * Math.PI * 32)) * Math.min(1, t / 0.02) * Math.min(1, (len - t) / 0.06));
+      d.add(out, d.env(d.filter(d.noise(len, r), 'bp', 3000, 3), (t) => Math.min(1, (len - t) / 0.06)), 0.12);
+      return d.normalize(out, 0.55);
+    },
+  },
+
 };
