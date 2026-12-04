@@ -57,4 +57,48 @@ export class Dsp {
     }
     return out;
   }
+
+  /** RBJ biquad filter; the cutoff may sweep over time. */
+  filter(x: Signal, type: 'lp' | 'hp' | 'bp' | 'peak', freq: Param, q = 0.707, gainDb = 0): Signal {
+    const out = new Float32Array(x.length);
+    let b0 = 0, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    const sr = this.sr;
+    const coeffs = (f: number) => {
+      const w = (2 * Math.PI * Math.min(Math.max(f, 10), sr * 0.45)) / sr;
+      const cs = Math.cos(w), sn = Math.sin(w), alpha = sn / (2 * q);
+      let a0: number;
+      if (type === 'lp') { b0 = (1 - cs) / 2; b1 = 1 - cs; b2 = b0; a0 = 1 + alpha; a1 = -2 * cs; a2 = 1 - alpha; }
+      else if (type === 'hp') { b0 = (1 + cs) / 2; b1 = -(1 + cs); b2 = b0; a0 = 1 + alpha; a1 = -2 * cs; a2 = 1 - alpha; }
+      else if (type === 'bp') { b0 = alpha; b1 = 0; b2 = -alpha; a0 = 1 + alpha; a1 = -2 * cs; a2 = 1 - alpha; }
+      else {
+        const A = Math.pow(10, gainDb / 40);
+        b0 = 1 + alpha * A; b1 = -2 * cs; b2 = 1 - alpha * A; a0 = 1 + alpha / A; a1 = -2 * cs; a2 = 1 - alpha / A;
+      }
+      b0 /= a0; b1 /= a0; b2 /= a0; a1 /= a0; a2 /= a0;
+    };
+    const moving = typeof freq !== 'number';
+    coeffs(val(freq, 0));
+    for (let i = 0; i < x.length; i++) {
+      if (moving && (i & 31) === 0) coeffs(val(freq, i / sr));
+      const y = b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+      x2 = x1; x1 = x[i]; y2 = y1; y1 = y;
+      out[i] = y;
+    }
+    return out;
+  }
+
+  /** Multiplies by an envelope given as a function of time. */
+  env(x: Signal, f: (t: number) => number): Signal {
+    for (let i = 0; i < x.length; i++) x[i] *= f(i / this.sr);
+    return x;
+  }
+
+  /** Mixes b into a (in place) starting at `at` seconds, scaled by gain. Grows nothing. */
+  add(a: Signal, b: Signal, gain = 1, at = 0): Signal {
+    const o = Math.round(at * this.sr);
+    const n = Math.min(b.length, a.length - o);
+    for (let i = 0; i < n; i++) a[o + i] += b[i] * gain;
+    return a;
+  }
 }
