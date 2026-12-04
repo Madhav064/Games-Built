@@ -196,4 +196,53 @@ export class Mixer {
     this.applyLevels();
   }
 
+  private applyLevels(): void {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const off = this.muted || this.forceMute;
+    // Squared so the slider feels even to the ear.
+    this.sfx.gain.setTargetAtTime(off ? 0 : this.sfxLevel ** 2, t, 0.03);
+    this.music.gain.setTargetAtTime(off ? 0 : this.musicLevel ** 2 * 0.8, t, 0.05);
+  }
+
+  /** Renders the whole bank a sound at a time so the page never hitches. Interface sounds first. */
+  private async renderBank(ctx: AudioContext): Promise<void> {
+    const d = new Dsp(ctx.sampleRate);
+    const ids = Object.keys(SOUNDS) as SoundId[];
+    const first: SoundId[] = ['click', 'back', 'tick', 'toggle', 'coin', 'buy', 'equip', 'denied'];
+    const order = [...first, ...ids.filter((i) => !first.includes(i))];
+    let seed = 1;
+    for (const id of order) {
+      const def = SOUNDS[id];
+      const list: AudioBuffer[] = [];
+      for (let v = 0; v < (def.variants ?? 1); v++) {
+        const data = def.gen(d, rng(seed++ * 7919));
+        const b = ctx.createBuffer(1, data.length, ctx.sampleRate);
+        b.copyToChannel(data as Float32Array<ArrayBuffer>, 0);
+        list.push(b);
+      }
+      this.buffers.set(id, list);
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  }
 }
+
+/** Stereo decaying noise: a soft, darkening room tail. */
+export function makeImpulse(ctx: BaseAudioContext, seconds: number, decay: number): AudioBuffer {
+  const len = Math.round(seconds * ctx.sampleRate);
+  const b = ctx.createBuffer(2, len, ctx.sampleRate);
+  const r = rng(99);
+  for (let c = 0; c < 2; c++) {
+    const ch = b.getChannelData(c);
+    let lp = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i / len;
+      const k = 0.5 + 0.45 * t; // darker as it fades
+      lp = lp * k + (r() * 2 - 1) * (1 - k);
+      ch[i] = lp * Math.pow(1 - t, decay) * (i < 200 ? i / 200 : 1);
+    }
+  }
+  return b;
+}
+
+export const mixer = new Mixer();
