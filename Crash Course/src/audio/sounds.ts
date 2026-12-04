@@ -55,3 +55,42 @@ function noiseBurst(d: Dsp, r: () => number, len: number, type: 'lp' | 'hp' | 'b
   return d.env(d.filter(d.noise(len, r), type, f, q), ad(0.001, decay));
 }
 
+// ---------------- the bank ----------------
+
+export const SOUNDS: Record<SoundId, SoundDef> = {
+  // Body hitting something: soft, fleshy, punchy.
+  thud: {
+    variants: 4,
+    gen: (d, r) => {
+      const out = thump(d, 160 + r() * 40, 55 + r() * 15, 0.22, 0.07);
+      d.add(out, noiseBurst(d, r, 0.12, 'lp', 700 + r() * 300, 0.8, 0.025), 0.7);
+      return d.normalize(d.drive(out, 1.6), 0.9);
+    },
+  },
+  thudHeavy: {
+    variants: 3,
+    gen: (d, r) => {
+      const out = thump(d, 130 + r() * 30, 38, 0.45, 0.14);
+      d.add(out, noiseBurst(d, r, 0.25, 'lp', 900, 0.7, 0.05), 0.9);
+      d.add(out, noiseBurst(d, r, 0.05, 'bp', 2400, 1.2, 0.008), 0.4);
+      return d.normalize(d.drive(out, 2.4), 0.95);
+    },
+  },
+  // Bone break: a sharp snap, a splintery crackle and a woody knock.
+  crack: {
+    variants: 4,
+    gen: (d, r) => {
+      const len = 0.3;
+      const out = d.make(len);
+      d.add(out, noiseBurst(d, r, 0.03, 'hp', 2500, 0.7, 0.004), 1.2);
+      const grains = 7 + Math.floor(r() * 5);
+      for (let i = 0; i < grains; i++) {
+        const at = 0.004 + Math.pow(r(), 1.6) * 0.07;
+        d.add(out, noiseBurst(d, r, 0.02, 'bp', 1400 + r() * 3200, 2.5, 0.0025 + r() * 0.003), 0.5 + r() * 0.6, at);
+      }
+      d.add(out, d.env(d.filter(d.noise(len, r), 'bp', 850 + r() * 300, 9), ad(0.001, 0.045)), 1.6);
+      d.add(out, thump(d, 220, 90, 0.15, 0.04), 0.7);
+      return d.normalize(d.drive(out, 1.8), 0.95);
+    },
+  },
+};
