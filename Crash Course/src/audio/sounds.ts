@@ -225,4 +225,37 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     },
   },
 
+  // ---------------- interface ----------------
+  click: {
+    gen: (d, r) => {
+      const out = d.env(d.osc(0.06, (t) => 1150 - 4000 * t, 'sine'), ad(0.001, 0.012));
+      d.add(out, noiseBurst(d, r, 0.01, 'hp', 3000, 0.7, 0.0015), 0.3);
+      return d.normalize(out, 0.5);
+    },
+  },
+  back: {
+    gen: (d) => d.normalize(d.env(d.osc(0.08, (t) => 700 - 2500 * t, 'sine'), ad(0.001, 0.016)), 0.45),
+  },
+  tick: {
+    gen: (d) => d.normalize(d.env(d.osc(0.03, 1900, 'tri'), ad(0.0005, 0.006)), 0.35),
+  },
+  toggle: {
+    gen: (d) => {
+      const out = d.env(d.osc(0.1, 900, 'tri'), ad(0.0005, 0.008));
+      d.add(out, d.env(d.osc(0.06, 1350, 'tri'), ad(0.0005, 0.008)), 1, 0.045);
+      return d.normalize(out, 0.4);
+    },
+  },
+  pauseIn: {
+    gen: (d) => {
+      const out = d.env(d.osc(0.25, (t) => 900 * Math.exp(-t * 5), 'tri'), ad(0.005, 0.07));
+      return d.normalize(d.filter(out, 'lp', 2500), 0.4);
+    },
+  },
+  pauseOut: {
+    gen: (d) => {
+      const out = d.env(d.osc(0.25, (t) => 420 * Math.exp(t * 4), 'tri'), ad(0.005, 0.07));
+      return d.normalize(d.filter(out, 'lp', 2500), 0.4);
+    },
+  },
 };
