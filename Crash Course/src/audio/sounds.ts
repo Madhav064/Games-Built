@@ -339,4 +339,26 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     },
   },
 
+  // ---------------- loops for the vehicle sounds ----------------
+  rumbleLoop: {
+    gen: (d, r) => {
+      const s = d.filter(d.filter(d.noise(2.05, r), 'lp', 260, 0.9), 'hp', 35);
+      return d.normalize(d.loopable(s, 0.05), 0.8);
+    },
+  },
+  // Wire-basket rattle: random little metal ticks.
+  rattleLoop: {
+    gen: (d, r) => {
+      const out = d.make(1.55);
+      for (let i = 0; i < 70; i++) d.add(out, metallic(d, r, 1800 + r() * 2200, 0.05, 0.008), 0.3 + r() * 0.7, r() * 1.5);
+      return d.normalize(d.loopable(d.filter(out, 'hp', 900), 0.05), 0.7);
+    },
+  },
+  // Mower blades.
+  whirLoop: {
+    gen: (d, r) => {
+      const s = d.filter(d.noise(1.05, r), 'bp', 420, 2.5);
+      return d.normalize(d.loopable(s, 0.05), 0.7);
+    },
+  },
 };
