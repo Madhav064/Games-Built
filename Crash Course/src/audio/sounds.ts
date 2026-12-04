@@ -258,4 +258,47 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
       return d.normalize(d.filter(out, 'lp', 2500), 0.4);
     },
   },
+  coin: {
+    gen: (d) => {
+      const out = bell(d, noteHz('B5'), 0.6, 0.12);
+      d.add(out, bell(d, noteHz('E6'), 0.5, 0.25), 1, 0.07);
+      return d.normalize(out, 0.55);
+    },
+  },
+  // Cash register: drawer rattle, then a double coin.
+  buy: {
+    gen: (d, r) => {
+      const out = d.make(0.8);
+      for (let i = 0; i < 6; i++) d.add(out, noiseBurst(d, r, 0.02, 'bp', 2200 + r() * 1800, 3, 0.004), 0.4, i * 0.018);
+      d.add(out, bell(d, noteHz('E6'), 0.6, 0.12), 0.9, 0.09);
+      d.add(out, bell(d, noteHz('A6'), 0.6, 0.3), 0.9, 0.16);
+      return d.normalize(out, 0.6);
+    },
+  },
+  equip: {
+    gen: (d, r) => {
+      const len = 0.28;
+      const out = d.env(d.filter(d.noise(len, r), 'bp', (t) => 500 + 5000 * (t / len), 2), (t) => Math.sin(Math.PI * Math.min(1, t / len)));
+      d.add(out, d.env(d.osc(0.12, noteHz('G5'), 'tri'), ad(0.001, 0.04)), 0.5, 0.17);
+      d.add(out, d.env(d.osc(0.12, noteHz('D6'), 'tri'), ad(0.001, 0.05)), 0.5, 0.21);
+      return d.normalize(out, 0.5);
+    },
+  },
+  denied: {
+    gen: (d) => {
+      const out = d.filter(d.add(d.osc(0.12, 155, 'square'), d.osc(0.18, 116, 'square'), 1, 0.1), 'lp', 900);
+      return d.normalize(d.fadeEdges(out, 0.003, 0.03), 0.4);
+    },
+  },
+  star0: { gen: (d) => d.normalize(bell(d, noteHz('C6'), 0.9, 0.3), 0.55) },
+  star1: { gen: (d) => d.normalize(bell(d, noteHz('E6'), 0.9, 0.3), 0.55) },
+  star2: {
+    gen: (d) => {
+      const out = bell(d, noteHz('G6'), 1.2, 0.4);
+      d.add(out, bell(d, noteHz('C7'), 1.0, 0.35), 0.5, 0.06);
+      return d.normalize(out, 0.6);
+    },
+  },
+  count: { gen: (d) => d.normalize(bell(d, noteHz('A6'), 0.08, 0.02), 0.25) },
+
 };
