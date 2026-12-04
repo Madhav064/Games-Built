@@ -301,4 +301,42 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
   },
   count: { gen: (d) => d.normalize(bell(d, noteHz('A6'), 0.08, 0.02), 0.25) },
 
+  // ---------------- jingles ----------------
+  win: {
+    gen: (d) => {
+      const out = d.make(2.4);
+      const notes: [string, number, number][] = [['C5', 0, 0.12], ['E5', 0.11, 0.12], ['G5', 0.22, 0.12], ['C6', 0.33, 0.22], ['A5', 0.56, 0.12], ['C6', 0.67, 1.2]];
+      for (const [n, at, len] of notes) d.add(out, brass(d, noteHz(n), len + 0.05, len > 0.5 ? 0.012 : 0), 0.5, at);
+      for (const n of ['F4', 'A4', 'C5']) d.add(out, brass(d, noteHz(n), 1.25), 0.22, 0.67);
+      d.add(out, bell(d, noteHz('C7'), 1.2, 0.4), 0.25, 0.67);
+      return d.normalize(d.fadeEdges(out, 0.002, 0.3), 0.8);
+    },
+  },
+  lose: {
+    gen: (d) => {
+      const out = d.make(2.0);
+      const notes: [string, number, number, number][] = [['G4', 0, 0.3, 0], ['F#4', 0.32, 0.3, 0], ['F4', 0.64, 0.3, 0], ['E4', 0.96, 0.95, 0.025]];
+      for (const [n, at, len, vib] of notes) {
+        const s = brass(d, noteHz(n) / 2, len, vib);
+        // "Wah" mute: open and close a resonant filter on each note.
+        d.add(out, d.filter(s, 'bp', (t) => 500 + 900 * Math.sin(Math.PI * Math.min(1, t / Math.min(len, 0.35))), 2), 1.2, at);
+      }
+      return d.normalize(d.fadeEdges(out, 0.002, 0.2), 0.75);
+    },
+  },
+  // A crowd clapping: hundreds of tiny filtered noise bursts.
+  applause: {
+    gen: (d, r) => {
+      const len = 2.6;
+      const out = d.make(len);
+      const claps = 900;
+      for (let i = 0; i < claps; i++) {
+        const at = Math.pow(r(), 0.9) * (len - 0.05);
+        const level = Math.min(1, at / 0.25) * Math.exp(-Math.max(0, at - 0.6) / 0.8);
+        d.add(out, noiseBurst(d, r, 0.03, 'bp', 900 + r() * 2200, 1.6, 0.004 + r() * 0.004), level * (0.3 + r() * 0.7), at);
+      }
+      return d.normalize(d.fadeEdges(out, 0.01, 0.3), 0.45);
+    },
+  },
+
 };
