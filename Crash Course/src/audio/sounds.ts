@@ -93,4 +93,59 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
       return d.normalize(d.drive(out, 1.8), 0.95);
     },
   },
+  // Cartoon cork pop for a limb flying off.
+  pop: {
+    variants: 3,
+    gen: (d, r) => {
+      const len = 0.18;
+      const out = d.env(d.osc(len, (t) => 380 + 1600 * Math.min(1, t / 0.03), 'sine'), ad(0.001, 0.035));
+      d.add(out, noiseBurst(d, r, 0.06, 'bp', 1800 + r() * 600, 1.4, 0.012), 0.8);
+      d.add(out, noiseBurst(d, r, 0.01, 'hp', 3000, 0.7, 0.0015), 0.8);
+      return d.normalize(out, 0.85);
+    },
+  },
+  // Hollow knock when the head takes the KO hit.
+  bonk: {
+    gen: (d) => {
+      const len = 0.35;
+      const out = d.env(d.osc(len, (t) => 520 + 260 * Math.exp(-t / 0.02), 'sine'), ad(0.001, 0.09));
+      d.add(out, d.env(d.osc(len, 1340, 'sine'), ad(0.001, 0.04)), 0.4);
+      d.add(out, d.env(d.osc(len, 260, 'tri'), ad(0.001, 0.07)), 0.35);
+      return d.normalize(out, 0.85);
+    },
+  },
+  // Little birds circling a knocked-out head.
+  tweets: {
+    gen: (d, r) => {
+      const len = 1.5;
+      const out = d.make(len);
+      for (let i = 0; i < 5; i++) {
+        const at = 0.12 + i * 0.24 + r() * 0.05;
+        const base = 2700 + r() * 600;
+        const chirp = d.env(
+          d.osc(0.16, (t) => base * (1 + 0.35 * Math.min(1, t / 0.06)) * (1 + 0.04 * Math.sin(t * 2 * Math.PI * 60)), 'sine'),
+          (t) => Math.sin(Math.PI * Math.min(1, t / 0.16)) ** 2,
+        );
+        d.add(out, chirp, i % 2 ? 0.55 : 0.75, at);
+      }
+      return d.normalize(out, 0.6);
+    },
+  },
+  // Jump pad spring.
+  boing: {
+    gen: (d) => {
+      const len = 0.75;
+      const f = (t: number) => (150 + 170 * Math.min(1, t / 0.25)) * (1 + 0.28 * Math.sin(t * 2 * Math.PI * 16) * Math.exp(-t / 0.3));
+      const out = d.env(d.add(d.osc(len, f, 'sine'), d.osc(len, (t) => f(t) * 2.01, 'tri'), 0.25), ad(0.003, 0.25));
+      return d.normalize(d.drive(out, 1.4), 0.85);
+    },
+  },
+  whoosh: {
+    variants: 2,
+    gen: (d, r) => {
+      const len = 0.7;
+      const s = d.filter(d.noise(len, r), 'bp', (t) => 350 + 1500 * Math.sin(Math.PI * Math.min(1, t / len)), 1.8);
+      return d.normalize(d.env(s, (t) => Math.sin(Math.PI * Math.min(1, t / len)) ** 2), 0.7);
+    },
+  },
 };
