@@ -122,4 +122,78 @@ export class Mixer {
     return this.buffers.get(id)?.[0] ?? null;
   }
 
+  // ---------------- internals ----------------
+
+  private unlock(): void {
+    if (!this.ctx) {
+      const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Ctor) return;
+      this.ctx = new Ctor({ latencyHint: 'interactive' });
+      this.build(this.ctx);
+      void this.renderBank(this.ctx);
+      const fns = this.readyListeners;
+      this.readyListeners = [];
+      fns.forEach((f) => f());
+    }
+    this.syncRunning();
+  }
+
+  private syncRunning(): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const shouldRun = !document.hidden && !this.adPaused;
+    if (shouldRun && ctx.state === 'suspended') void ctx.resume();
+    else if (!shouldRun && ctx.state === 'running') void ctx.suspend();
+  }
+
+  private build(ctx: AudioContext): void {
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -10;
+    limiter.knee.value = 8;
+    limiter.ratio.value = 6;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.2;
+    limiter.connect(ctx.destination);
+
+    this.master = ctx.createGain();
+    this.master.connect(limiter);
+
+    this.sfx = ctx.createGain();
+    this.sfx.connect(this.master);
+    this.engine = ctx.createGain();
+    this.engine.connect(this.sfx);
+
+    this.music = ctx.createGain();
+    this.music.connect(this.master);
+    this.musicDuck = ctx.createGain();
+    this.musicDuck.connect(this.music);
+    this.musicFilter = ctx.createBiquadFilter();
+    this.musicFilter.type = 'lowpass';
+    this.musicFilter.frequency.value = 20000;
+    this.musicFilter.Q.value = 0.9;
+    this.musicFilter.connect(this.musicDuck);
+    this.musicIn = ctx.createGain();
+    this.musicIn.connect(this.musicFilter);
+
+    // Shared room reverb (generated impulse response): sfx send and music send.
+    const verb = ctx.createConvolver();
+    verb.buffer = makeImpulse(ctx, 1.8, 2.6);
+    const verbOut = ctx.createGain();
+    verbOut.gain.value = 0.5;
+    verb.connect(verbOut);
+    this.verbIn = ctx.createGain();
+    this.verbIn.connect(verb);
+    verbOut.connect(this.sfx);
+    const verbM = ctx.createConvolver();
+    verbM.buffer = makeImpulse(ctx, 2.2, 3);
+    this.verbMusic = ctx.createGain();
+    this.verbMusic.connect(verbM);
+    const verbMOut = ctx.createGain();
+    verbMOut.gain.value = 0.45;
+    verbM.connect(verbMOut);
+    verbMOut.connect(this.musicFilter);
+
+    this.applyLevels();
+  }
+
 }
