@@ -287,4 +287,57 @@ export class App implements AppApi {
     }
   }
 
+  // ---------------- dev console tools ----------------
+
+  private devTools(): void {
+    const app = this;
+    (window as unknown as { __game: unknown }).__game = {
+      get run() { return app.run; },
+      get mode() { return app.mode; },
+      audio,
+      mixer,
+      TUNE,
+      play: (i: number) => app.play(i),
+      addCoins(n = 500) { profile.coins += n; save(); },
+      /** Renders the music and every sound to audio-preview/*.wav and returns levels. */
+      async audioPreview(seconds = 45) { return (await import('./audio/preview')).audioPreview(seconds); },
+      /** Freezes a rider on a vehicle at the start line for art review (use with ?zoom=4). */
+      pose(vehicle?: string, rider?: string, ticks = 30, focus: 'vehicle' | 'head' = 'vehicle') {
+        app.focus = focus;
+        if (vehicle) profile.vehicle = vehicle;
+        if (rider) profile.rider = rider;
+        app.play(0);
+        for (let i = 0; i < ticks; i++) app.run.tick(PHYSICS_STEP, IDLE);
+        app.frozen = true;
+        app.hud.hide();
+        app.rig.snapTo(app.run, app.renderer.scaleFor());
+      },
+      /** Equips any vehicle/rider without buying it (testing only; not saved). */
+      equip(vehicle?: string, rider?: string) { if (vehicle) profile.vehicle = vehicle; if (rider) profile.rider = rider; },
+      /** Cracks a bone now to preview the X-ray flash, e.g. __game.crack('thighF'). */
+      crack(part = 'thighF') {
+        const b = app.run.rider.parts.get(part);
+        if (b && app.run.rider.fracture(b, app.run.time)) { app.fx.impact(b.getPosition()); app.xray.trigger([part]); }
+      },
+      freezeXray(t = 0.4) { app.xray.freeze(t); },
+      unfreeze() { app.xray.frozen = false; },
+      /**
+       * Runs a level instantly with the autopilot and returns a log. stopAt pauses the run at
+       * that time (seconds) so it can be screenshotted. Finished runs pay out like normal ones.
+       */
+      bot(lvl: number, smart = true, maxSeconds = 60, stopAt = Infinity): string {
+        app.play(lvl);
+        const run = app.run;
+        while (run.state === 'playing' && run.time < maxSeconds && run.time < stopAt) {
+          setControlOverride(autopilot(run, smart));
+          run.tick(PHYSICS_STEP, readControls());
+        }
+        setControlOverride(null);
+        if (run.time >= stopAt) { app.rig.snapTo(run, app.renderer.scaleFor()); return `PAUSED at ${run.time.toFixed(1)}`; }
+        for (let i = 0; i < 600 && run.state === 'playing'; i++) run.tick(PHYSICS_STEP, IDLE);
+        const broken = [...run.rider.bones].filter(([, b]) => b.broken).map(([n]) => n);
+        return `END ${run.state}${run.state === 'wipeout' ? ` (${run.wipeReason}, settled after ${run.endingFor.toFixed(1)}s)` : ''} t=${run.time.toFixed(1)} x=${run.rider.torso.getPosition().x.toFixed(0)}/${run.def.finishX.toFixed(0)} broken=[${broken}]`;
+      },
+    };
+  }
 }
