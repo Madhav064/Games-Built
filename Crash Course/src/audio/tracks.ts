@@ -83,3 +83,52 @@ const LOBBY: TrackDef = {
   form: ['intro', 'a', 'b', 'a', 'b'],
   loopFrom: 1,
 };
+
+const AISLE_RUSH: TrackDef = {
+  id: 'aisle-rush',
+  bpm: 128,
+  swing: 0.04,
+  drums: {
+    kick: 'X...X...X...X...',
+    snare: '....X.......X...',
+    clap: '....X.......X...',
+    hat: 'x-x-x-x-x-x-x-x-',
+    open: '..x...x...x...x.',
+  },
+  bass: 'R.O.R.O.R.O.R.O.',
+  bassStyle: 'pluck',
+  chordRhythm: '..X...X...X..-X.',
+  chordStyle: 'stab',
+  leadStyle: 'square',
+  arp: '0123210123210121',
+  pump: 0.45,
+  gain: 0.85,
+  sections: {
+    intro: { chords: ['Am', 'F', 'C', 'G'], layers: ['kick', 'hat', 'bass'], fill: true },
+    a: {
+      chords: ['Am', 'F', 'C', 'G', 'Am', 'F', 'C', 'G'],
+      layers: ['kick', 'snare', 'clap', 'hat', 'open', 'bass', 'chords', 'lead'],
+      lead: [
+        'A4 . . C5 . . E5 . D5 . C5 . D5 . E5 .',
+        'F5 . . E5 . . C5 . A4 - - - . . . .',
+        'G4 . . C5 . . E5 . D5 . C5 . D5 . E5 .',
+        'D5 . . B4 . . G4 - - - . . G4 . B4 .',
+        'A4 . . C5 . . E5 . D5 . C5 . D5 . E5 .',
+        'F5 . . A5 . . G5 . F5 . E5 - . . C5 .',
+        'E5 . . D5 . . C5 . G4 . C5 . D5 . E5 .',
+        'D5 - - - - . B4 - - - - - . . . .',
+      ],
+      crash: true,
+      fill: true,
+    },
+    b: {
+      chords: ['F', 'G', 'Am', 'Am', 'F', 'G', 'E', 'E'],
+      layers: ['kick', 'snare', 'clap', 'hat', 'open', 'bass', 'chords', 'arp'],
+      crash: true,
+      fill: true,
+    },
+    break: { chords: ['Am', 'F', 'C', 'G'], layers: ['chords', 'arp', 'hat'], fill: true },
+  },
+  form: ['intro', 'a', 'b', 'a', 'break'],
+  loopFrom: 1,
+};
