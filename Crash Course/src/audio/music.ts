@@ -339,4 +339,37 @@ export class Song {
     o.stop(stop);
     return o;
   }
+
+  private bass(t: number, midi: number, dur: number): void {
+    const ctx = this.ctx;
+    const f = midiHz(midi);
+    const style = this.def.bassStyle;
+    const end = t + Math.max(0.06, dur * 0.92);
+    const stop = end + 0.2;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.Q.value = style === 'growl' ? 7 : 4;
+    const hi = style === 'round' ? 900 : style === 'pluck' ? 2400 : 3200;
+    const lo = style === 'round' ? 380 : style === 'pluck' ? 420 : 600;
+    lp.frequency.setValueAtTime(hi, t);
+    lp.frequency.exponentialRampToValueAtTime(lo, t + (style === 'round' ? 0.25 : 0.12));
+    const g = this.envGain(t, 0.004, 0.55, 0.15, 0.75, end, 0.02);
+    const a = this.osc(style === 'round' ? 'triangle' : 'sawtooth', f, t, stop);
+    const sub = this.osc(style === 'round' ? 'sine' : 'square', f / 2, t, stop);
+    const subG = ctx.createGain();
+    subG.gain.value = style === 'round' ? 0.9 : 0.45;
+    a.connect(lp);
+    sub.connect(subG);
+    subG.connect(lp);
+    let tail: AudioNode = lp;
+    if (style === 'growl') {
+      const ws = ctx.createWaveShaper();
+      ws.curve = curve();
+      lp.connect(ws);
+      tail = ws;
+    }
+    tail.connect(g);
+    g.connect(this.bus.bass);
+    a.onended = () => { g.disconnect(); tail.disconnect(); lp.disconnect(); subG.disconnect(); };
+  }
 }
