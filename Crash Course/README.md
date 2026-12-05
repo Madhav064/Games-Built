@@ -67,3 +67,27 @@ src/
 - **Upgrade**: add to `UPGRADES` in `content/upgrades.ts` and apply it in `vehicleStats`/`paddingBonus` or `game/run.ts`.
 - **Online leaderboard**: implement `LeaderboardService` in `services/leaderboard.ts` and export it as `leaderboard`.
 
+## How the game works
+
+- The rider is a 10-part ragdoll held to the vehicle by breakable grips. Each part is one bone: a hard hit cracks it
+  (slow-mo X-ray flash showing the cracked bone in red, then the limb goes limp and lets go; no blood). Much harder hits
+  pop limbs off with a cartoon poof; a cracked skull knocks the rider out. Flipped and stuck = the rider spills out.
+- After a wipeout the end card waits until the ragdoll comes to rest (so every break plays out), capped at 7 s;
+  falling into a pit ends it almost at once. Numbers in `WIPEOUT` (`game/tuning.ts`).
+- Coins are paid at the end of a run: finishing, stars, and a capped bonus per bone broken (`config.ts`).
+- Stages unlock in order; stars come from finish time.
+- Sound: every bone that cracks plays a crack; the first head hit that knocks the rider out plays one bong with
+  tweeting birds (once per run). Hits are rate-limited per material. The menu's demo ride is silent. Music sounds
+  muffled while paused, during the X-ray and on the results card. `?mute` silences everything without touching the saved volumes.
+
+## Dev tools (dev server only)
+
+`window.__game` in the browser console:
+
+- `__game.bot(stageIndex, smart = true)` plays a stage instantly with the autopilot and returns a log (finished runs pay out).
+- `__game.crack('thighF')` cracks a bone now to preview the X-ray; `__game.freezeXray(0.5)` / `unfreeze()` hold it for screenshots.
+- `__game.addCoins(500)` for testing the shop. `__game.TUNE` holds crash thresholds.
+- `__game.equip('ride-on-mower', 'grandpa')` rides anything without buying it (not saved).
+- `__game.pose('ride-on-mower', 'grandpa', 30, 'head')` freezes the rider at the start for art review (pair with `?zoom=6`).
+- `await __game.audioPreview()` renders all three music tracks and every sound effect to `audio-preview/*.wav`
+  (git-ignored) and returns peak/RMS levels. `__game.audio` / `__game.mixer` expose the live audio objects.
