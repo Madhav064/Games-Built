@@ -372,4 +372,69 @@ export class Song {
     g.connect(this.bus.bass);
     a.onended = () => { g.disconnect(); tail.disconnect(); lp.disconnect(); subG.disconnect(); };
   }
+
+  private chord(t: number, notes: number[], dur: number, vel: number): void {
+    const ctx = this.ctx;
+    const style = this.def.chordStyle;
+    const end = t + dur * 0.95;
+    const per = (vel * 0.5) / Math.sqrt(notes.length);
+    if (style === 'ep') {
+      // Electric piano: two-operator FM per note (a soft "tine" bell).
+      for (const n of notes) {
+        const f = midiHz(n);
+        const stop = end + 0.5;
+        const car = this.osc('sine', f, t, stop);
+        const mod = this.osc('sine', f, t, stop);
+        const idx = ctx.createGain();
+        idx.gain.setValueAtTime(f * 1.6, t);
+        idx.gain.setTargetAtTime(f * 0.25, t, 0.25);
+        mod.connect(idx);
+        idx.connect(car.frequency);
+        const g = this.envGain(t, 0.003, per, 0.7, 0.35, end, 0.12);
+        car.connect(g);
+        g.connect(this.bus.chords);
+        car.onended = () => { g.disconnect(); idx.disconnect(); };
+      }
+      return;
+    }
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    const g = style === 'pad'
+      ? this.envGain(t, 0.3, per, 0.5, 0.9, end, 0.4)
+      : this.envGain(t, 0.003, per * 1.2, style === 'power' ? 0.25 : 0.12, style === 'power' ? 0.55 : 0.2, end, 0.05);
+    if (style === 'stab') {
+      lp.Q.value = 2;
+      lp.frequency.setValueAtTime(4200, t);
+      lp.frequency.exponentialRampToValueAtTime(700, t + 0.16);
+    } else if (style === 'power') {
+      lp.Q.value = 1;
+      lp.frequency.value = 2400;
+    } else {
+      lp.frequency.value = 1400;
+    }
+    const stop = end + 0.6;
+    const voices = style === 'power' ? [notes[0] - 12, notes[0] - 5, notes[0]] : notes;
+    let last: OscillatorNode | null = null;
+    for (const n of voices) {
+      for (const det of [-7, 7]) {
+        const o = this.osc('sawtooth', midiHz(n), t, stop, det);
+        o.connect(lp);
+        last = o;
+      }
+    }
+    let tail: AudioNode = lp;
+    if (style === 'power') {
+      const ws = ctx.createWaveShaper();
+      ws.curve = curve();
+      const post = ctx.createBiquadFilter();
+      post.type = 'lowpass';
+      post.frequency.value = 3200;
+      lp.connect(ws);
+      ws.connect(post);
+      tail = post;
+    }
+    tail.connect(g);
+    g.connect(this.bus.chords);
+    if (last) last.onended = () => { g.disconnect(); tail.disconnect(); lp.disconnect(); };
+  }
 }
