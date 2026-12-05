@@ -170,4 +170,71 @@ export class EngineSound {
   }
 
   // ---------------- per-vehicle behaviour ----------------
+
+  private updateCart(i: EngineInput, v: number, dt: number, t: number): void {
+    // Basket rattle gets louder with speed and jolts.
+    const rattle = i.grounded * Math.min(1, v * 1.2) * 0.35 + Math.min(0.6, i.bump * 0.12);
+    smooth(this.loopGain!.gain, rattle, t, 0.04);
+    this.loopSrc!.playbackRate.setTargetAtTime(0.85 + v * 0.4, t, 0.1);
+    // That one wobbly wheel squeaks once per turn.
+    if (i.grounded > 0 && Math.abs(i.wheelSpin) > 4) {
+      this.squeakPhase += (Math.abs(i.wheelSpin) * dt * i.timeScale) / (2 * Math.PI);
+      if (this.squeakPhase >= 1) {
+        this.squeakPhase -= Math.floor(this.squeakPhase);
+        if (Math.random() < 0.55) this.mix.play('squeak', { vol: 0.12 + v * 0.18, rate: 0.9 + Math.random() * 0.25 });
+      }
+    }
+  }
+
+  private updateChair(i: EngineInput, v: number, dt: number): void {
+    // Casters: mostly rumble; the odd plastic creak on bumps.
+    this.creakTimer -= dt;
+    if (i.bump > 1.2 && this.creakTimer <= 0) {
+      this.creakTimer = 0.35;
+      this.mix.play('squeak', { vol: 0.12 + Math.min(0.2, i.bump * 0.04), rate: 0.38 + Math.random() * 0.1 });
+    }
+    void v;
+  }
+
+  private updateScooter(i: EngineInput, v: number, dt: number, t: number, slow: number): void {
+    const load = i.riderOn && (i.gas || i.reversing) ? 1 : 0;
+    this.rpm += ((load ? Math.max(v, 0.25) : v * 0.9) - this.rpm) * Math.min(1, dt * 6);
+    const f = (70 + this.rpm * 170) * slow;
+    smooth(this.oscA!.frequency, f, t, 0.05);
+    smooth(this.oscB!.frequency, f * 6.02, t, 0.05);
+    smooth(this.voiceFilter!.frequency, f * 3, t, 0.05);
+    smooth(this.voiceGain!.gain, (0.04 + this.rpm * 0.1 + load * 0.05) * (i.riderOn ? 1 : 0.3), t, 0.08);
+    // Reversing beeper.
+    this.beepTimer -= dt;
+    if (i.reversing && i.riderOn && this.beepTimer <= 0) {
+      this.beepTimer = 0.55;
+      this.mix.play('beep', { vol: 0.35 });
+    }
+  }
+
+  private updateMower(i: EngineInput, v: number, dt: number, t: number, slow: number): void {
+    const target = i.riderOn ? (i.gas || i.reversing ? 0.55 + v * 0.45 : 0.12 + v * 0.35) : Math.max(0, this.rpm - dt * 0.3);
+    this.rpm += (target - this.rpm) * Math.min(1, dt * (target > this.rpm ? 3 : 1.5));
+    const fire = (19 + this.rpm * 46) * slow; // firing rate, Hz
+    smooth(this.oscA!.frequency, fire, t, 0.04);
+    smooth(this.oscB!.frequency, fire * 0.503, t, 0.04);
+    smooth(this.voiceFilter!.frequency, (380 + this.rpm * 1100) * slow, t, 0.06);
+    // A little roughness: the gain wobbles like an engine that needs a service.
+    const wobble = 1 + (Math.random() - 0.5) * 0.25;
+    smooth(this.voiceGain!.gain, (0.1 + this.rpm * 0.16) * wobble, t, 0.03);
+    smooth(this.loopGain!.gain, this.rpm * 0.18, t, 0.1);
+    this.loopSrc!.playbackRate.setTargetAtTime((0.7 + this.rpm * 0.7) * slow, t, 0.1);
+  }
+}
+
+/** Share of wheels touching anything, from planck's contact lists. */
+export function groundedShare(wheels: Body[]): number {
+  if (!wheels.length) return 0;
+  let n = 0;
+  for (const w of wheels) {
+    for (let ce = w.getContactList(); ce; ce = ce.next ?? null) {
+      if (ce.contact.isTouching()) { n++; break; }
+    }
+  }
+  return n / wheels.length;
 }
