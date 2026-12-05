@@ -210,4 +210,86 @@ export class Song {
     this.out.gain.linearRampToValueAtTime(0, at + seconds);
     setTimeout(() => this.out.disconnect(), (seconds + 1) * 1000);
   }
+
+  fadeIn(at: number, seconds: number): void {
+    this.out.gain.setValueAtTime(0, at);
+    this.out.gain.linearRampToValueAtTime(this.def.gain, at + seconds);
+  }
+
+  /** Schedules every step that starts before `until` (seconds, context time). */
+  scheduleUntil(until: number): void {
+    if (this.stopped) return;
+    // If the page stalled, skip ahead instead of firing a burst of late notes.
+    if (this.nextTime < this.ctx.currentTime - 0.1) {
+      const missed = Math.ceil((this.ctx.currentTime - this.nextTime) / this.stepDur);
+      this.step += missed;
+      this.nextTime += missed * this.stepDur;
+    }
+    while (this.nextTime < until) {
+      const s = this.step % 16;
+      const swing = s % 2 === 1 ? this.def.swing * this.stepDur : 0;
+      this.playStep(this.nextTime + swing, this.barAt(Math.floor(this.step / 16)), s);
+      this.step++;
+      this.nextTime += this.stepDur;
+    }
+  }
+
+  private barAt(i: number): Bar {
+    const n = this.bars.length;
+    if (i < n) return this.bars[i];
+    const loopLen = n - this.loopBar;
+    return this.bars[this.loopBar + ((i - n) % loopLen)];
+  }
+
+  // ---------------- one step ----------------
+
+  private playStep(t: number, bar: Bar, s: number): void {
+    const L = bar.layers;
+    const P = this.pat;
+    const fillZone = bar.fill && s >= 8;
+
+    if (bar.crash && s === 0) this.drum('crash', t, 0.5);
+    if (L.has('kick') && P.kick[s] !== '.') {
+      const v = VEL[P.kick[s]];
+      this.drum('kick', t, v);
+      if (this.def.pump > 0 && v > 0.6) this.duck(t);
+    }
+    if (fillZone && (L.has('snare') || L.has('kick'))) {
+      // Build-up into the next section: snare roll with toms.
+      const k = (s - 8) / 7;
+      if (s % 2 === 0 || s >= 12) this.drum(s >= 12 && s % 2 ? 'tom' : 'snare', t, 0.35 + k * 0.6);
+    } else {
+      if (L.has('snare') && P.snare[s] !== '.') this.drum('snare', t, VEL[P.snare[s]] * 0.8);
+      if (L.has('clap') && P.clap && P.clap[s] !== '.') this.drum('clap', t, VEL[P.clap[s]] * 0.55);
+    }
+    if (L.has('hat') && P.hat[s] !== '.' && !(fillZone && s >= 14)) this.drum('hat', t, VEL[P.hat[s]] * 0.32);
+    if (L.has('open') && P.open && P.open[s] !== '.' && !fillZone) this.drum('open', t, VEL[P.open[s]] * 0.26);
+
+    if (L.has('bass')) {
+      const tok = P.bass[s];
+      if (tok !== '.' && tok !== '-') {
+        let root = 36 + bar.chord.root;
+        if (root > 45) root -= 12;
+        const third = bar.chord.tones[1];
+        const m = tok === 'O' ? root + 12 : tok === '5' ? root + 7 : tok === '3' ? root + third : root;
+        this.bass(t, m, this.held(P.bass, s) * this.stepDur);
+      }
+    }
+    if (L.has('chords')) {
+      const tok = P.chords[s];
+      if (tok !== '.' && tok !== '-') this.chord(t, voice(bar.chord), this.held(P.chords, s) * this.stepDur, VEL[tok]);
+    }
+    if (L.has('arp') && P.arp) {
+      const tok = P.arp[s];
+      if (tok !== '.') {
+        const v = voice(bar.chord).map((n) => n + 12);
+        const tones = [v[0], v[1], v[2], v[0] + 12];
+        this.arp(t, tones[Number(tok)] ?? v[0]);
+      }
+    }
+    if (L.has('lead') && bar.lead) {
+      const tok = bar.lead[s];
+      if (typeof tok === 'number') this.lead(t, tok, this.held(bar.lead, s) * this.stepDur);
+    }
+  }
 }
