@@ -50,4 +50,68 @@ export class EngineSound {
     else if (kind === 'mower') this.buildMower(ctx);
     else if (kind === 'cart') this.buildLoop(ctx, 'rattleLoop');
   }
+
+  update(i: EngineInput, dt: number): void {
+    const ctx = this.mix.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const v = Math.min(1, Math.abs(i.speed) / 11);
+    const slow = 0.55 + 0.45 * i.timeScale; // everything drops in pitch in slow motion
+
+    // Tyres on the ground.
+    smooth(this.rumbleGain.gain, i.grounded * Math.min(1, v * 1.6) * 0.5, t);
+    smooth(this.rumbleFilter.frequency, (140 + v * 520) * slow, t);
+    this.rumbleSrc.playbackRate.setTargetAtTime((0.7 + v * 0.6) * slow, t, 0.08);
+
+    if (this.kind === 'cart') this.updateCart(i, v, dt, t);
+    else if (this.kind === 'chair') this.updateChair(i, v, dt);
+    else if (this.kind === 'scooter') this.updateScooter(i, v, dt, t, slow);
+    else this.updateMower(i, v, dt, t, slow);
+  }
+
+  /** Fades out and frees everything. */
+  stop(): void {
+    const ctx = this.mix.ctx;
+    if (!ctx) return;
+    this.out.gain.setTargetAtTime(0, ctx.currentTime, 0.08);
+    const end = ctx.currentTime + 0.6;
+    for (const s of this.sources) { try { s.stop(end); } catch { /* already stopped */ } }
+    setTimeout(() => { this.out.disconnect(); for (const n of this.nodes) n.disconnect(); }, 800);
+  }
+
+  // ---------------- builders ----------------
+
+  private keep<T extends AudioNode>(n: T): T {
+    this.nodes.push(n);
+    if (n instanceof AudioScheduledSourceNode) this.sources.push(n);
+    return n;
+  }
+
+  private loopSource(ctx: AudioContext, id: 'rumbleLoop' | 'rattleLoop' | 'whirLoop'): AudioBufferSourceNode {
+    const src = this.keep(ctx.createBufferSource());
+    src.buffer = this.mix.buffer(id);
+    src.loop = true;
+    src.start(ctx.currentTime, Math.random() * 0.5);
+    return src;
+  }
+
+  private buildRumble(ctx: AudioContext): void {
+    this.rumbleSrc = this.loopSource(ctx, 'rumbleLoop');
+    this.rumbleFilter = this.keep(ctx.createBiquadFilter());
+    this.rumbleFilter.type = 'lowpass';
+    this.rumbleFilter.Q.value = 0.8;
+    this.rumbleGain = this.keep(ctx.createGain());
+    this.rumbleGain.gain.value = 0;
+    this.rumbleSrc.connect(this.rumbleFilter);
+    this.rumbleFilter.connect(this.rumbleGain);
+    this.rumbleGain.connect(this.out);
+  }
+
+  private buildLoop(ctx: AudioContext, id: 'rattleLoop' | 'whirLoop'): void {
+    this.loopSrc = this.loopSource(ctx, id);
+    this.loopGain = this.keep(ctx.createGain());
+    this.loopGain.gain.value = 0;
+    this.loopSrc.connect(this.loopGain);
+    this.loopGain.connect(this.out);
+  }
 }
