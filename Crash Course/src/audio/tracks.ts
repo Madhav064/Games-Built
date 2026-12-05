@@ -40,3 +40,46 @@ export interface TrackDef {
   /** Overall level trim. */
   gain: number;
 }
+
+const LOBBY: TrackDef = {
+  id: 'lobby',
+  bpm: 94,
+  swing: 0.2,
+  drums: {
+    kick: 'X......x..x.....',
+    snare: '....X.......X..-',
+    hat: 'x-x-x-x-x-x-x-x-',
+  },
+  bass: 'R------R--5-O-..',
+  bassStyle: 'round',
+  chordRhythm: 'X-----x---..x---',
+  chordStyle: 'ep',
+  leadStyle: 'mallet',
+  pump: 0.12,
+  gain: 0.9,
+  sections: {
+    intro: { chords: ['Fmaj7', 'Em7', 'Dm7', 'Cmaj7'], layers: ['chords', 'bass'] },
+    a: {
+      chords: ['Fmaj7', 'Em7', 'Dm7', 'Cmaj7', 'Bbmaj7', 'Am7', 'Gm7', 'C7'],
+      layers: ['kick', 'snare', 'hat', 'bass', 'chords'],
+      fill: true,
+    },
+    b: {
+      chords: ['Fmaj7', 'Em7', 'Dm7', 'Cmaj7', 'Bbmaj7', 'Am7', 'Gm7', 'C7'],
+      layers: ['kick', 'snare', 'hat', 'bass', 'chords', 'lead'],
+      lead: [
+        'C5 . A4 . C5 . E5 - - . D5 . C5 - . .',
+        'B4 - - . G4 - - - - . . . . . . .',
+        'A4 . F4 . A4 . C5 - - . B4 . A4 - . .',
+        'G4 - - . E4 - - - - . . . G4 . A4 .',
+        'Bb4 - - . D5 - - . F5 - - . E5 . D5 .',
+        'C5 - - - - - - . E5 - - . C5 - . .',
+        'D5 - - . Bb4 - - . G4 . A4 . Bb4 - . .',
+        'C5 - - - - - - . E5 - - . G5 - - .',
+      ],
+      fill: true,
+    },
+  },
+  form: ['intro', 'a', 'b', 'a', 'b'],
+  loopFrom: 1,
+};
