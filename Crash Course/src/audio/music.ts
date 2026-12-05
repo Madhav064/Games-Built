@@ -292,4 +292,51 @@ export class Song {
       if (typeof tok === 'number') this.lead(t, tok, this.held(bar.lead, s) * this.stepDur);
     }
   }
+
+  /** How many steps a note at step s lasts (itself plus following holds). */
+  private held(p: readonly (string | number)[], s: number): number {
+    let n = 1;
+    while (s + n < 16 && p[s + n] === '-') n++;
+    return n;
+  }
+
+  private duck(t: number): void {
+    const g = this.pump.gain;
+    g.setValueAtTime(1 - this.def.pump, t);
+    g.linearRampToValueAtTime(1, t + this.stepDur * 3);
+  }
+
+  // ---------------- instruments ----------------
+
+  private drum(id: DrumId, t: number, vol: number): void {
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.drums[id];
+    src.playbackRate.value = 0.99 + Math.random() * 0.02;
+    const g = this.ctx.createGain();
+    g.gain.value = vol;
+    src.connect(g);
+    g.connect(this.bus.drum);
+    src.onended = () => g.disconnect();
+    src.start(t);
+  }
+
+  /** Gain envelope: attack, then hold/decay towards `sustain`, release at `end`. */
+  private envGain(t: number, a: number, peak: number, decay: number, sustain: number, end: number, release: number): GainNode {
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(peak, t + a);
+    g.gain.setTargetAtTime(peak * sustain, t + a, decay);
+    g.gain.setTargetAtTime(0, end, release);
+    return g;
+  }
+
+  private osc(type: OscillatorType, f: number, t: number, stop: number, detune = 0): OscillatorNode {
+    const o = this.ctx.createOscillator();
+    o.type = type;
+    o.frequency.value = f;
+    o.detune.value = detune;
+    o.start(t);
+    o.stop(stop);
+    return o;
+  }
 }
