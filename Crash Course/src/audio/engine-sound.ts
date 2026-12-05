@@ -114,4 +114,60 @@ export class EngineSound {
     this.loopSrc.connect(this.loopGain);
     this.loopGain.connect(this.out);
   }
+
+  private buildScooter(ctx: AudioContext): void {
+    // Electric motor: a buzzy fundamental and a thin whine above it.
+    this.oscA = this.keep(ctx.createOscillator());
+    this.oscA.type = 'sawtooth';
+    this.oscB = this.keep(ctx.createOscillator());
+    this.oscB.type = 'sine';
+    this.voiceFilter = this.keep(ctx.createBiquadFilter());
+    this.voiceFilter.type = 'bandpass';
+    this.voiceFilter.Q.value = 2.5;
+    const bg = this.keep(ctx.createGain());
+    bg.gain.value = 0.25;
+    this.voiceGain = this.keep(ctx.createGain());
+    this.voiceGain.gain.value = 0;
+    this.oscA.connect(this.voiceFilter);
+    this.oscB.connect(bg);
+    bg.connect(this.voiceGain);
+    this.voiceFilter.connect(this.voiceGain);
+    this.voiceGain.connect(this.out);
+    this.oscA.start();
+    this.oscB.start();
+  }
+
+  private buildMower(ctx: AudioContext): void {
+    // Two-stroke putter: a pulse wave at the firing rate, clipped and muffled.
+    const real = new Float32Array(24);
+    const imag = new Float32Array(24);
+    for (let k = 1; k < 24; k++) imag[k] = (k % 2 ? 1 : 0.6) / Math.pow(k, 0.8);
+    const wave = ctx.createPeriodicWave(real, imag);
+    this.oscA = this.keep(ctx.createOscillator());
+    this.oscA.setPeriodicWave(wave);
+    this.oscB = this.keep(ctx.createOscillator());
+    this.oscB.type = 'triangle';
+    const shaper = this.keep(ctx.createWaveShaper());
+    const c = new Float32Array(512);
+    for (let i = 0; i < 512; i++) { const x = (i / 511) * 2 - 1; c[i] = Math.tanh(x * 4); }
+    shaper.curve = c;
+    this.voiceFilter = this.keep(ctx.createBiquadFilter());
+    this.voiceFilter.type = 'lowpass';
+    this.voiceFilter.Q.value = 3;
+    const bg = this.keep(ctx.createGain());
+    bg.gain.value = 0.4;
+    this.voiceGain = this.keep(ctx.createGain());
+    this.voiceGain.gain.value = 0;
+    this.oscA.connect(shaper);
+    this.oscB.connect(bg);
+    bg.connect(shaper);
+    shaper.connect(this.voiceFilter);
+    this.voiceFilter.connect(this.voiceGain);
+    this.voiceGain.connect(this.out);
+    this.oscA.start();
+    this.oscB.start();
+    this.buildLoop(ctx, 'whirLoop');
+  }
+
+  // ---------------- per-vehicle behaviour ----------------
 }
