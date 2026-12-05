@@ -18,3 +18,52 @@ URL flags: `?level=N` jumps straight into stage N, `?zoom=3` magnifies the camer
 - Keyboard: Up/W gas, Down/S brake (reverse when stopped), Left/A lean back, Right/D lean forward, R retry, Esc/P pause, M mute
 - Touch: lean back, lean forward, brake, gas (shown on touch screens; Settings can force on/off)
 
+## Where things live
+
+```
+src/
+  main.ts              entry: fonts, styles, start the app
+  config.ts            game title, version, save slot, coin rewards
+  app.ts               frame loop + mode switching (menu demo / playing / paused / results)
+
+  audio/               all sound, generated in code (no audio files shipped)
+    index.ts           audio director: music per screen, moods, game events -> sounds, ride sounds
+    mixer.ts           AudioContext (starts on first tap/key), buses, reverb, limiter, volumes, tab-hide/ad pause
+    dsp.ts, sounds.ts  sample-level synth + the sound-effect bank (rendered once at startup, several variants each)
+    engine-sound.ts    live vehicle sounds (cart rattle/squeak, chair casters, scooter whine + reverse beeper, mower)
+    music.ts, tracks.ts step sequencer + synth instruments; the three original tracks written as data
+
+  content/             everything you'd edit to add stuff
+    levels/            one file per stage + index.ts (play order)
+    riders/            one file per rider (name, price, toughness, grip, look) + index.ts
+    vehicles/          one file per vehicle (physics shape, handling, seat targets, artwork) + index.ts
+      pose.ts          turns seat targets into a full rider pose with standard limb lengths
+    upgrades.ts        shop upgrades and what they do
+    ratings.ts         1-5 shop ratings, computed from the physics numbers
+
+  core/                save profile (coins, records, unlocks, settings), input, shared types
+  entities/            rider ragdoll (bones, fractures, grips) and vehicle physics
+  world/               level data format, terrain "turtle", level builder
+  game/                one run's rules (run.ts), tuning numbers, X-ray director, camera, autopilot, rewards
+  render/              renderer + art modules (background, terrain, obstacles, rider, X-ray, shop thumbnails)
+  services/            leaderboard service (preview data now, online backend later)
+  ui/                  router, HUD, touch buttons, icons, styles
+    screens/           main menu, stages, shop, leaderboard, settings, pause/results/confirm cards
+```
+
+### Adding things
+
+- **Stage**: copy `content/levels/aisle-one.ts`, give it a new `id` (never change ids after release: saves and leaderboards use them), list it in `content/levels/index.ts`.
+- **Rider**: copy `content/riders/rookie.ts`, set id/name/price/look. `toughness` (m/s, + or -) shifts how hard a hit
+  bones take; `grip` multiplies how hard they hold on. Look extras: `hairStyle` (short/neat/ponytail/bald), `glasses`,
+  `tie`, `headband`, `moustache`. List it in `content/riders/index.ts` and lower `RIDER_SLOTS_SOON`.
+- **Vehicle**: copy `content/vehicles/shopping-cart.ts`: boxes, wheels, `seatedPose({ hip, lean, foot, hand })`, handling,
+  `wheelStyle` (disc / caster / spoke / tread) and `draw(ctx, hubs)`; `hubs` are the live wheel centres so forks and
+  fenders follow the suspension. Use the helpers in `render/draw.ts` (`tube`, `panel`, `shape`, `glint`, `mix`). Handling is in real units: `topSpeed` in m/s, `force` in newtons per driven wheel, so wheel size doesn't matter.
+  Keep the lowest chassis box at least ~0.36 m above the wheel bottoms or it beaches on bumps. Test it on every stage
+  with `__game.equip('<id>')` + `__game.bot(i)`. List it in `content/vehicles/index.ts`.
+- **Vehicle sound**: set `sound: { engine, body }` on the vehicle (engine voices in `audio/engine-sound.ts`).
+- **Music**: add a `TrackDef` to `audio/tracks.ts` and point a stage's `music` at it.
+- **Upgrade**: add to `UPGRADES` in `content/upgrades.ts` and apply it in `vehicleStats`/`paddingBonus` or `game/run.ts`.
+- **Online leaderboard**: implement `LeaderboardService` in `services/leaderboard.ts` and export it as `leaderboard`.
+
