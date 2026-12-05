@@ -437,4 +437,65 @@ export class Song {
     g.connect(this.bus.chords);
     if (last) last.onended = () => { g.disconnect(); tail.disconnect(); lp.disconnect(); };
   }
+
+  private lead(t: number, midi: number, dur: number): void {
+    const ctx = this.ctx;
+    const f = midiHz(midi);
+    const style = this.def.leadStyle;
+    const end = t + Math.max(0.08, dur * 0.9);
+    const stop = end + 0.4;
+    if (style === 'mallet') {
+      const g = this.envGain(t, 0.002, 0.5, 0.35, 0.0, end + 0.3, 0.2);
+      const a = this.osc('sine', f, t, stop);
+      const b = this.osc('sine', f * 4, t, stop);
+      const bg = this.envGain(t, 0.001, 0.25, 0.04, 0, end, 0.05);
+      a.connect(g);
+      b.connect(bg);
+      bg.connect(g);
+      g.connect(this.bus.lead);
+      a.onended = () => { g.disconnect(); bg.disconnect(); };
+      return;
+    }
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.Q.value = 1.5;
+    lp.frequency.setValueAtTime(style === 'saw' ? 1800 : 3200, t);
+    lp.frequency.setTargetAtTime(style === 'saw' ? 1200 : 2200, t, 0.2);
+    const g = this.envGain(t, 0.008, 0.38, 0.2, 0.8, end, 0.05);
+    const a = this.osc(style === 'saw' ? 'sawtooth' : 'square', f, t, stop);
+    const b = this.osc('sawtooth', f * 2, t, stop, 6);
+    const bg = ctx.createGain();
+    bg.gain.value = style === 'saw' ? 0.12 : 0.18;
+    // Delayed vibrato.
+    const lfo = this.osc('sine', 5.6, t, stop);
+    const depth = ctx.createGain();
+    depth.gain.setValueAtTime(0, t);
+    depth.gain.linearRampToValueAtTime(0, t + 0.18);
+    depth.gain.linearRampToValueAtTime(f * 0.012, t + 0.45);
+    lfo.connect(depth);
+    depth.connect(a.frequency);
+    a.connect(lp);
+    b.connect(bg);
+    bg.connect(lp);
+    lp.connect(g);
+    g.connect(this.bus.lead);
+    a.onended = () => { g.disconnect(); lp.disconnect(); bg.disconnect(); depth.disconnect(); };
+  }
+
+  private arp(t: number, midi: number): void {
+    const ctx = this.ctx;
+    const end = t + this.stepDur * 0.9;
+    const stop = end + 0.2;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.Q.value = 3;
+    lp.frequency.setValueAtTime(3500, t);
+    lp.frequency.exponentialRampToValueAtTime(500, t + 0.09);
+    const g = this.envGain(t, 0.002, 0.35, 0.06, 0.1, end, 0.03);
+    const o = this.osc('sawtooth', midiHz(midi), t, stop);
+    o.connect(lp);
+    lp.connect(g);
+    g.connect(this.bus.arp);
+    o.onended = () => { g.disconnect(); lp.disconnect(); };
+  }
 }
