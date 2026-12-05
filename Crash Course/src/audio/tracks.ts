@@ -132,3 +132,58 @@ const AISLE_RUSH: TrackDef = {
   form: ['intro', 'a', 'b', 'a', 'break'],
   loopFrom: 1,
 };
+
+const SCRAP_HEAP: TrackDef = {
+  id: 'scrap-heap',
+  bpm: 112,
+  swing: 0.08,
+  drums: {
+    kick: 'X..x..X...X..x..',
+    snare: '....X.......X..-',
+    hat: 'x.x.X.x.x.x.X.x.',
+    open: '..............x.',
+  },
+  bass: 'R.RR.R.RR.R.O.5.',
+  bassStyle: 'growl',
+  chordRhythm: 'X--...X-..X--...',
+  chordStyle: 'power',
+  leadStyle: 'saw',
+  arp: '0.1.2.1.0.1.2.3.',
+  pump: 0.25,
+  gain: 0.85,
+  sections: {
+    intro: { chords: ['Em', 'Em', 'C', 'D'], layers: ['kick', 'hat', 'bass'], fill: true },
+    a: {
+      chords: ['Em', 'Em', 'C', 'D', 'Em', 'Em', 'C', 'D'],
+      layers: ['kick', 'snare', 'hat', 'open', 'bass', 'chords', 'lead'],
+      lead: [
+        'E4 . . G4 . . A4 . B4 - - - . . . .',
+        'D5 . . B4 . . A4 . G4 . A4 - . . . .',
+        'G4 . . E4 . . G4 . C5 - - . B4 - . .',
+        'A4 - - - - . F#4 - D4 - - - . . . .',
+        'E4 . . G4 . . A4 . B4 - - . D5 - . .',
+        'E5 . . D5 . . B4 . A4 . G4 - . . . .',
+        'G4 . . A4 . . B4 . C5 . B4 . A4 - . .',
+        'B4 - - . A4 - - . F#4 - - . D4 - . .',
+      ],
+      crash: true,
+      fill: true,
+    },
+    b: {
+      chords: ['Am', 'C', 'D', 'B7', 'Am', 'C', 'D', 'B7'],
+      layers: ['kick', 'snare', 'hat', 'open', 'bass', 'chords', 'arp'],
+      crash: true,
+      fill: true,
+    },
+  },
+  form: ['intro', 'a', 'b', 'a', 'b'],
+  loopFrom: 1,
+};
+
+export const TRACKS: Record<string, TrackDef> = {
+  [LOBBY.id]: LOBBY,
+  [AISLE_RUSH.id]: AISLE_RUSH,
+  [SCRAP_HEAP.id]: SCRAP_HEAP,
+};
+
+export type TrackId = 'lobby' | 'aisle-rush' | 'scrap-heap';
