@@ -119,4 +119,57 @@ class AudioDirector {
     mixer.play('whistle', { vol: 0.45, delay: 0.15 });
   }
 
+  endRide(): void {
+    this.engine?.stop();
+    this.engine = null;
+    this.engineWanted = null;
+  }
+
+  /** Per-frame update while riding (also during the crash and results, for the tumbling vehicle). */
+  ride(run: Run, c: Controls, dt: number, timeScale: number, paused: boolean): void {
+    if (!mixer.ctx || mixer.ctx.state !== 'running') return;
+    // Wait for the loops to finish rendering before building the engine.
+    if (!this.engine && this.engineWanted && mixer.buffer('rumbleLoop') && mixer.buffer('rattleLoop') && mixer.buffer('whirLoop')) {
+      this.engine = new EngineSound(mixer, this.engineWanted);
+    }
+    mixer.engine.gain.setTargetAtTime(paused ? 0 : 1, mixer.now, 0.05);
+    const e = this.engine;
+    const v = run.vehicle;
+    const lv = v.chassis.getLinearVelocity();
+    const bump = paused ? 0 : Math.abs(lv.y - this.lastVel.y);
+    this.lastVel = { x: lv.x, y: lv.y };
+    if (e) {
+      let spin = 0;
+      for (const w of v.wheels) spin = Math.max(spin, Math.abs(w.getAngularVelocity()));
+      const riderOn = run.state === 'playing' && run.rider.attached && !run.rider.knockedOut;
+      e.update({
+        speed: paused ? 0 : lv.x,
+        gas: !paused && c.gas,
+        reversing: !paused && c.brake && lv.x < 0.3,
+        grounded: paused ? 0 : groundedShare(v.wheels),
+        wheelSpin: paused ? 0 : spin,
+        bump,
+        riderOn: riderOn && !paused,
+        timeScale,
+      }, dt);
+    }
+    if (!paused) this.swingWhooshes(run);
+  }
+
+  /** Wrecking balls whoosh as they sweep through the bottom of the swing near the rider. */
+  private swingWhooshes(run: Run): void {
+    const rider = run.rider.torso.getPosition();
+    for (const { ball } of run.level.ropes) {
+      const sp = ball.getLinearVelocity().length();
+      const prev = this.ballSpeed.get(ball) ?? { sp: 0, rising: false };
+      this.ballSpeed.set(ball, { sp, rising: sp > prev.sp });
+      // Speed stops rising at the bottom of the swing.
+      if (prev.rising && sp < prev.sp && prev.sp > 3) {
+        const p = ball.getPosition();
+        const d = Math.hypot(p.x - rider.x, p.y - rider.y);
+        if (d < 14) mixer.playLimited(`whoosh${p.x.toFixed(0)}`, 0.8, 'whoosh', { vol: Math.min(1, prev.sp / 9) * (1 - d / 14) * 0.9, pan: (p.x - rider.x) / 14 });
+      }
+    }
+  }
+
 }
